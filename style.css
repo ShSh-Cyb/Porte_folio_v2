@@ -80,6 +80,29 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 48px -20px rgba(0, 0, 0, 0.6);
 }
 
+/* Secours : sans attribut data-theme (script de démarrage non exécuté), on suit le réglage de l'appareil */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --bg: color-mix(in oklab, var(--acc-d) 3%, #080a0b);
+    --surface: color-mix(in oklab, var(--acc-d) 4%, #101315);
+    --surface-2: color-mix(in oklab, var(--acc-d) 6%, #181c1e);
+    --line: color-mix(in oklab, var(--acc-d) 8%, #22272a);
+    --line-strong: color-mix(in oklab, var(--acc-d) 12%, #384044);
+    --text: #e8eded;
+    --muted: #9ca8ab;
+    --faint: #7b878a;
+    --accent: var(--acc-d);
+    --on-accent: #051113;
+    --accent-soft: color-mix(in srgb, var(--accent) 11%, transparent);
+    --paper: #e3e9e9;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 24px 48px -20px rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+  :root:not([data-theme]) .tool .i-sun { display: none; }
+  :root:not([data-theme]) .tool .i-moon { display: block; }
+  :root:not([data-theme])[data-avatar="gravure"] .portrait__art { -webkit-mask-image: url("assets/avatar-gravure-clair.webp"); mask-image: url("assets/avatar-gravure-clair.webp"); }
+}
+
 /* Palettes (apparence.palette dans content.js) */
 :root[data-palette="petrole"]   { --acc-l: #11656f; --acc-d: #62c8cd; }
 :root[data-palette="encre"]     { --acc-l: #17181a; --acc-d: #f1f2f3; }

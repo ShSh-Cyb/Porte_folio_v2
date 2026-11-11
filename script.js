@@ -286,6 +286,7 @@
     const t = $(".row__title", backRow);
     t.style.viewTransitionName = "fiche-title";
     setTimeout(() => (t.style.viewTransitionName = ""), 1500);
+    setTimeout(() => backRow.classList.remove("is-flash"), 2600); // rend son survol normal à la ligne
   }
 
   /* ----- Documents de l'épreuve ----- */
