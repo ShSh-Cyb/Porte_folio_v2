@@ -20,6 +20,7 @@ window.PORTFOLIO_EN = {
     ],
     accroche:
       "Curious, rigorous and passionate about IT, I am switching careers to systems and networks after ten years as a technical stage manager in live performance. I am studying for a BTS SIO (SISR option) at My Digital School in Rennes, on a work-study contract at Saint-Malo Agglomération.",
+    signature: "Ten years moving sound around. Today, I move *data*.",
     localisation: "Brittany, France",
     disponibilite: "Work-study — Saint-Malo Agglomération",
   },

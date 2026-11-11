@@ -1,143 +1,136 @@
+/* Page d'accueil : affichage du contenu de content.js et animations propres à cette page. */
 (function () {
   "use strict";
-  const D = window.PORTFOLIO;
-  const $ = (s) => document.querySelector(s);
-  const T = window.T || ((s) => s);
-
-  // Échappe le texte injecté (évite les problèmes avec <, &, etc.)
-  const esc = (s) =>
-    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const safeUrl = (u) => (/^(https?:|mailto:|\.?\/|assets\/|docs\/|[\w-]+\.html(\?|#|$)|[\w-]+\.(pdf|png|jpe?g|webp|svg|gif|mp4|webm)$)/i.test(u || "") ? u : "");
-  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const finePointer = matchMedia("(hover: hover) and (pointer: fine)").matches;
-  const youtubeId = (u) => {
-    const m = String(u || "").match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
-    return m ? m[1] : "";
-  };
-  const playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
-  const chips = (list) => `<ul class="chips">${list.map((t) => `<li class="chip">${esc(t)}</li>`).join("")}</ul>`;
-
+  const PF = window.PF;
+  const { D, T, DRAFT, $, $$, esc, txt, has, h, keep, safeUrl, youtubeId, icon, tags, ctxLabel, ctxBadge, fullName, reduceMotion, finePointer } = PF;
+  const root = document.documentElement;
   const p = D.profil;
-  const nomComplet = `${p.prenom} ${p.nom}`.trim();
+  const num = (i) => String(i + 1).padStart(2, "0");
 
-  /* ---------- Hero ---------- */
-  document.title = `${nomComplet} — ${p.titre}`;
-  $("#heroNom").textContent = nomComplet;
-  $("#heroAccroche").textContent = p.accroche;
-  $("#heroDispo").textContent = p.disponibilite;
-  if (!p.disponibilite) $("#heroDispo").hidden = true;
-  if (p.cv) Object.assign($("#heroCv"), { href: p.cv, hidden: false });
+  /* ================= Accueil ================= */
+  document.title = `${fullName} — ${txt(p.titre)}`;
 
-  const avatar = $("#avatar");
-  const avStyle = document.documentElement.dataset.avatar;
-  const avSrc = ["illustration", "pochoir", "crayon"].includes(avStyle) ? `assets/avatar-${avStyle}.png` : p.photo;
-  if (avSrc) {
-    avatar.innerHTML = `<img src="${esc(avSrc)}" alt="${T(avSrc === p.photo ? "Photo de" : "Portrait dessiné de", avSrc === p.photo ? "Photo of" : "Illustrated portrait of")} ${esc(nomComplet)}" />`;
+  // Nom : un mot par ligne, chaque lettre monte l'une après l'autre
+  const nameEl = $("#heroNom");
+  let li = 0;
+  nameEl.setAttribute("aria-label", fullName);
+  nameEl.innerHTML = fullName
+    .split(/\s+/)
+    .map((w) => `<span class="w" aria-hidden="true">${[...w].map((c) => `<span class="l" style="--i:${li++}">${esc(c)}</span>`).join("")}</span>`)
+    .join("");
+
+  const dispo = $("#heroDispo");
+  if (has(p.disponibilite)) dispo.innerHTML = h(p.disponibilite);
+  else dispo.parentElement.hidden = true;
+  $("#heroAccroche").innerHTML = h(p.accroche);
+  if (safeUrl(p.cv)) Object.assign($("#heroCv"), { href: p.cv, hidden: false });
+
+  // Portrait
+  const avStyle = root.dataset.avatar;
+  const avSrc = ["illustration", "pochoir", "crayon"].includes(avStyle) ? `assets/avatar-${avStyle}.png` : safeUrl(p.photo);
+  const frame = $("#avatar");
+  if (avStyle === "gravure") {
+    frame.innerHTML = `<div class="portrait__art" role="img" aria-label="${T("Portrait gravé de", "Engraved portrait of")} ${esc(fullName)}"></div>`;
+  } else if (avSrc) {
+    const alt = avSrc === p.photo ? T("Photo de", "Photo of") : T("Portrait dessiné de", "Illustrated portrait of");
+    frame.innerHTML = `<img src="${esc(avSrc)}" alt="${alt} ${esc(fullName)}" width="480" height="480" decoding="async" />`;
   } else {
-    const ini = (p.prenom.replace(/\W/g, "")[0] || "") + (p.nom.replace(/\W/g, "")[0] || "");
-    avatar.textContent = ini.toUpperCase() || "</>";
+    $("#portrait").hidden = true;
+  }
+  $("#portraitLoc").textContent = txt(p.localisation);
+
+  // Titres qui se relaient
+  const roles = keep(p.titresAnimes);
+  const roleList = roles.length ? roles : [txt(p.titre)];
+  $("#heroTitre").textContent = roleList.join(" · ");
+  const roleEl = $("#role");
+  roleEl.innerHTML = roleList.map((r, i) => `<span${i === 0 ? ' class="is-on"' : ""}>${h(r)}</span>`).join("");
+  if (roleList.length > 1 && !reduceMotion) {
+    const spans = $$("span", roleEl);
+    let cur = 0;
+    setInterval(() => {
+      if (document.hidden) return;
+      const prev = spans[cur];
+      cur = (cur + 1) % spans.length;
+      prev.classList.remove("is-on");
+      prev.classList.add("is-out"); // sort par le haut
+      spans[cur].classList.add("is-on"); // entre par le bas
+      setTimeout(() => prev.classList.remove("is-out"), 900);
+    }, 2800);
   }
 
-  /* ---------- À propos ---------- */
-  $("#aboutText").innerHTML = D.apropos.map((t) => `<p>${esc(t)}</p>`).join("");
-  $("#stats").innerHTML = D.chiffres
-    .map((c) => `<li><strong>${esc(c.valeur)}</strong><span>${esc(c.label)}</span></li>`)
-    .join("");
+  // Lieu et heure locale
+  const loc = txt(p.localisation);
+  $("#heroLoc").textContent = loc;
+  const timeEl = $("#heroTime");
+  const clock = () => {
+    try {
+      const hm = new Intl.DateTimeFormat(window.LANG === "en" ? "en-GB" : "fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris" }).format(new Date());
+      timeEl.textContent = (loc ? " · " : "") + hm;
+    } catch (e) {}
+  };
+  clock();
+  setInterval(clock, 30000);
 
-  /* ---------- Compétences ---------- */
-  $("#skills").innerHTML = D.competences
-    .map((c) => `<article class="skill-card"><h3>${esc(c.categorie)}</h3>${chips(c.items)}</article>`)
-    .join("");
+  // Bandeau défilant (quatre copies pour une boucle sans raccord, même sur un très grand écran)
+  const band = keep(D.bandeau && D.bandeau.length ? D.bandeau : (D.competences || []).flatMap((c) => c.items).slice(0, 14));
+  const marquee = $("#marquee");
+  if (band.length) {
+    const unit = (hidden) => band.map((t) => `<span${hidden ? ' aria-hidden="true"' : ""}>${h(t)}</span>`).join("");
+    marquee.innerHTML = unit(false) + unit(true) + unit(true) + unit(true);
+  } else {
+    marquee.parentElement.hidden = true;
+  }
 
-  /* ---------- Projets + filtres ---------- */
-  const ref = D.referentiel || [];
-  const ctxLabel = (c) =>
-    ({ formation: T("Formation", "Coursework"), "pro-1": T("Stage — 1re année", "Internship — 1st year"), "pro-2": T("Alternance — 2e année", "Work-study — 2nd year") })[c] || c;
-  const projets = $("#projects");
-  projets.innerHTML = D.projets
-    .map((pr) => {
-      const fiche = pr.id ? `realisation.html?id=${encodeURIComponent(pr.id)}` : "";
-      const yt = youtubeId(pr.video);
-      const vid = !yt && safeUrl(pr.video);
-      const poster = safeUrl(pr.image) || (yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : "");
-      const play = `<button class="play-btn" type="button" data-video="${esc(pr.video)}" aria-label="${T("Lire la vidéo :", "Play video:")} ${esc(pr.titre)}">${playIcon}</button>`;
-      let media;
-      if (vid) {
-        media = `<video src="${esc(pr.video)}" ${poster ? `poster="${esc(poster)}"` : ""} muted loop playsinline preload="metadata" aria-hidden="true"></video>
-          <span class="media-badge">▶ vidéo</span>${play}`;
-      } else if (yt) {
-        media = `<img src="${esc(poster)}" alt="${T("Aperçu de", "Preview of")} ${esc(pr.titre)}" loading="lazy" onerror="this.remove()" /><span class="media-badge">YouTube</span>${play}`;
-      } else if (poster) {
-        media = `<img src="${esc(poster)}" alt="${T("Aperçu de", "Preview of")} ${esc(pr.titre)}" loading="lazy" />`;
-      } else {
-        media = `<div class="project__placeholder"><span>${esc(pr.tags[0] || "projet")}</span></div>`;
-      }
-      const img = `<div class="project__media">${media}</div>`;
-      const links = [
-        fiche && `<a href="${fiche}">Voir la fiche →</a>`,
-        safeUrl(pr.lien) && `<a href="${esc(pr.lien)}" target="_blank" rel="noopener">Voir la démo ↗</a>`,
-        safeUrl(pr.code) && `<a href="${esc(pr.code)}" target="_blank" rel="noopener">Code source ↗</a>`,
-      ].filter(Boolean).join("");
-      const comps = (pr.competences || [])
-        .map((n) => `<li title="${esc((ref[n - 1] || {}).nom || "")}">C${n}</li>`)
-        .join("");
-      const nDocs = (pr.documents || []).filter((d) => safeUrl(d.url)).length;
-      return `<article class="project" data-ctx="${esc(pr.contexte || "")}">
-        ${img}
-        <div class="project__body">
-          <div class="project__meta">
-            ${pr.contexte ? `<span class="ctx ctx--${pr.contexte !== "formation" ? "pro" : "form"}">${esc(ctxLabel(pr.contexte))}</span>` : ""}
-            ${pr.periode ? `<span class="mono">${esc(pr.periode)}</span>` : ""}
-          </div>
-          <h3>${fiche ? `<a class="project__title" href="${fiche}">${esc(pr.titre)}</a>` : esc(pr.titre)}</h3>
-          <p>${esc(pr.description)}</p>
-          ${chips(pr.tags)}
-          ${comps ? `<ul class="comps" aria-label="Compétences du référentiel">${comps}</ul>` : ""}
-          ${nDocs ? `<p class="docs-count">📎 ${nDocs} ${T(nDocs > 1 ? "documents joints" : "document joint", nDocs > 1 ? "attached documents" : "attached document")}</p>` : ""}
-          ${links ? `<div class="project__links">${links}</div>` : ""}
-        </div>
-      </article>`;
+  /* ================= À propos ================= */
+  const sigEl = $("#aboutSig");
+  if (has(p.signature)) sigEl.innerHTML = h(p.signature).replace(/\*([^*]+)\*/g, "<em>$1</em>"); // *mots* mis en couleur
+  else sigEl.remove();
+  $("#aboutText").innerHTML = keep(D.apropos).map((t) => `<p>${h(t)}</p>`).join("");
+  $("#stats").innerHTML = (D.chiffres || [])
+    .filter((c) => has(c.valeur))
+    .map((c) => {
+      const m = /^(\d+)\s*(.*)$/.exec(txt(c.valeur)); // « 10 ans » → nombre animé + unité
+      const v = m ? `<span data-count="${m[1]}">${m[1]}</span>${m[2] ? `<small>${esc(m[2])}</small>` : ""}` : h(c.valeur);
+      return `<li class="stat"><strong class="stat__v">${v}</strong><span class="stat__l">${h(c.label)}</span></li>`;
     })
     .join("");
 
-  const ctxs = [...new Set(D.projets.map((pr) => pr.contexte).filter(Boolean))];
-  const filters = $("#filters");
-  if (ctxs.length > 1) {
-    filters.innerHTML = [["", "Toutes"], ...ctxs.map((c) => [c, ctxLabel(c)])]
-      .map(([v, l], i) => `<button class="filter" type="button" aria-pressed="${i === 0}" data-tag="${esc(v)}">${esc(l)}</button>`)
-      .join("");
-    filters.addEventListener("click", (e) => {
-      const btn = e.target.closest(".filter");
-      if (!btn) return;
-      filters.querySelectorAll(".filter").forEach((b) => b.setAttribute("aria-pressed", b === btn));
-      const tag = btn.dataset.tag;
-      projets.querySelectorAll(".project").forEach((card) => {
-        card.hidden = tag && card.dataset.ctx !== tag;
-      });
-    });
-  } else {
-    filters.hidden = true;
-  }
+  /* ================= Compétences ================= */
+  $("#skills").innerHTML = (D.competences || [])
+    .filter((c) => has(c.categorie))
+    .map((c, i) => `<div class="spec__row" data-reveal><span class="spec__n" aria-hidden="true">${num(i)}</span><h3 class="spec__name">${h(c.categorie)}</h3>${tags(c.items)}</div>`)
+    .join("");
 
-  /* ---------- Tableau de synthèse E5 ---------- */
-  if (ref.length && D.projets.length) {
-    const head = `<thead><tr><th scope="col">Réalisation</th><th scope="col">Période</th>${ref
-      .map((r, i) => `<th scope="col" title="${esc(r.nom)}"><span class="mono">C${i + 1}</span><small>${esc(r.nom)}</small></th>`)
-      .join("")}</tr></thead>`;
-    const groups = ["formation", "pro-1", "pro-2"];
+  /* ================= Réalisations ================= */
+  const ref = D.referentiel || [];
+  const all = PF.projects();
+  const ficheUrl = (pr) => `realisation.html?id=${encodeURIComponent(pr.id)}`;
+
+  $("#projLead").textContent = T(
+    `${all.length} réalisations, en formation et en entreprise. Chaque fiche détaille le contexte, la mise en œuvre et les compétences mobilisées.`,
+    `${all.length} projects, from coursework and the workplace. Each sheet details the context, the implementation and the skills involved.`
+  );
+
+  /* ----- Tableau de synthèse E5 ----- */
+  if (ref.length && all.length) {
     const titles = {
-      formation: "Réalisations en cours de formation",
-      "pro-1": "Réalisations en milieu professionnel en cours de première année",
-      "pro-2": "Réalisations en milieu professionnel en cours de seconde année",
+      formation: T("Réalisations en cours de formation", "Projects completed during coursework"),
+      "pro-1": T("Réalisations en milieu professionnel en cours de première année", "Projects in a professional setting — first year"),
+      "pro-2": T("Réalisations en milieu professionnel en cours de seconde année", "Projects in a professional setting — second year"),
     };
-    const body = groups
+    const head = `<thead><tr><th scope="col">${T("Réalisation", "Project")}</th><th scope="col">${T("Période", "Period")}</th>${ref
+      .map((r, i) => `<th scope="col" aria-label="C${i + 1} — ${esc(txt(r.nom))}"><span class="code" title="${esc(txt(r.nom))}">C${i + 1}</span></th>`)
+      .join("")}</tr></thead>`;
+    $("#legendE5").innerHTML = ref.map((r, i) => `<li><span class="code">C${i + 1}</span><span>${h(r.nom)}</span></li>`).join("");
+    const body = ["formation", "pro-1", "pro-2"]
       .map((g) => {
-        const rows = D.projets.filter((pr) => (pr.contexte || "formation") === g);
+        const rows = all.filter((pr) => (pr.contexte || "formation") === g);
         if (!rows.length) return "";
         return `<tr class="grp"><th colspan="${ref.length + 2}" scope="rowgroup">${titles[g]}</th></tr>${rows
           .map(
-            (pr) => `<tr><th scope="row">${pr.id ? `<a href="realisation.html?id=${encodeURIComponent(pr.id)}">${esc(pr.titre)}</a>` : esc(pr.titre)}</th><td class="mono">${esc(pr.periode || "")}</td>${ref
-              .map((r, i) => ((pr.competences || []).includes(i + 1) ? `<td class="yes"><span aria-hidden="true">✓</span><span class="sr-only">oui</span></td>` : "<td></td>"))
+            (pr) => `<tr><th scope="row"><a href="${ficheUrl(pr)}">${h(pr.titre)}</a></th><td class="when">${h(pr.periode) || "—"}</td>${ref
+              .map((r, i) => ((pr.competences || []).includes(i + 1) ? `<td><span class="ok">${icon("check")}</span><span class="sr-only">${T("oui", "yes")}</span></td>` : "<td></td>"))
               .join("")}</tr>`
           )
           .join("")}`;
@@ -148,99 +141,246 @@
     $("#syntheseWrap").hidden = true;
   }
 
-  /* ---------- Épreuve E6 : les deux réalisations présentées ---------- */
-  const e6 = D.epreuveE6 || {};
-  {
-    const picks = (e6.realisations || []).map((id) => D.projets.find((pr) => pr.id === id)).filter(Boolean);
-    $("#e6Selection").innerHTML = picks.length
-      ? `<div class="e6-selection">${picks
-          .map(
-            (pr, i) => `<article class="e6-pick">
-              <p class="project__meta"><span class="ctx ctx--pro">${esc(T("Réalisation", "Project"))} ${i + 1}</span>${pr.periode ? `<span class="mono">${esc(pr.periode)}</span>` : ""}</p>
-              <h4><a class="project__title" href="realisation.html?id=${encodeURIComponent(pr.id)}">${esc(pr.titre)}</a></h4>
-              <p class="muted">${esc(pr.description)}</p>
-              ${chips(pr.tags || [])}
-              <p class="project__links"><a href="realisation.html?id=${encodeURIComponent(pr.id)}">${esc(T("Voir la fiche →"))}</a></p>
-            </article>`
-          )
-          .join("")}</div>`
-      : `<p class="e6-empty">${esc(T("Les deux réalisations présentées à l'épreuve sont en cours de sélection.", "The two projects presented at the exam are being selected."))}</p>`;
+  /* ----- Liste des réalisations ----- */
+  const list = $("#projects");
+  list.innerHTML = all
+    .map((pr, i) => {
+      const yt = youtubeId(pr.video);
+      const vid = !yt && safeUrl(pr.video);
+      const poster = safeUrl(pr.image) || (yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : "");
+      const media = vid
+        ? `<video src="${esc(pr.video)}"${poster ? ` poster="${esc(poster)}"` : ""} muted loop playsinline preload="metadata"></video>`
+        : poster
+          ? `<img src="${esc(poster)}" alt="" loading="lazy" onerror="this.parentElement.remove()" />`
+          : "";
+      const comps = (pr.competences || [])
+        .filter((n) => ref[n - 1])
+        .map((n) => `<li class="comp" title="${esc(txt(ref[n - 1].nom))}">C${n}</li>`)
+        .join("");
+      const nDocs = (pr.documents || []).filter((d) => safeUrl(d.url)).length;
+      return `<li class="row${media ? " row--media" : ""}" id="r-${esc(pr.id)}" data-ctx="${esc(pr.contexte || "")}" data-reveal>
+        <a class="row__link" href="${ficheUrl(pr)}">
+          <span class="row__n" aria-hidden="true">${num(i)}</span>
+          <div class="row__main">
+            <h4 class="row__title">${h(pr.titre)}</h4>
+            ${has(pr.description) ? `<p class="row__desc">${h(pr.description)}</p>` : ""}
+            ${tags(pr.tags)}
+          </div>
+          <div class="row__meta">
+            ${ctxBadge(pr.contexte)}
+            ${has(pr.periode) ? `<span class="row__when">${h(pr.periode)}</span>` : ""}
+            ${comps ? `<ul class="comps" aria-label="${T("Compétences du référentiel", "Framework skills")}">${comps}</ul>` : ""}
+            ${nDocs ? `<span class="row__docs">${icon("clip")}${nDocs} ${T(nDocs > 1 ? "documents joints" : "document joint", nDocs > 1 ? "attached documents" : "attached document")}</span>` : ""}
+          </div>
+          ${media ? `<div class="row__media">${media}</div>` : ""}
+          <span class="row__arrow" aria-hidden="true">${icon("arrow")}</span>
+        </a>
+        ${vid || yt ? `<button class="play" type="button" data-video="${esc(pr.video)}" aria-label="${T("Lire la vidéo :", "Play video:")} ${esc(txt(pr.titre))}">${icon("play")}<span>${T("Lire", "Play")}</span></button>` : ""}
+      </li>`;
+    })
+    .join("");
+  const rows = $$(".row", list);
+
+  /* ----- Filtres par contexte ----- */
+  const filters = $("#filters");
+  const countEl = $("#listCount");
+  const setCount = (n) => (countEl.textContent = String(n).padStart(2, "0"));
+  setCount(all.length);
+  const ctxs = [...new Set(all.map((pr) => pr.contexte).filter(Boolean))];
+  if (ctxs.length > 1) {
+    const count = (c) => all.filter((pr) => !c || pr.contexte === c).length;
+    filters.innerHTML =
+      `<span class="seg__thumb" aria-hidden="true"></span>` +
+      [["", T("Toutes", "All")], ...ctxs.map((c) => [c, ctxLabel(c)])]
+        .map(([v, l], i) => `<button type="button" aria-pressed="${i === 0}" data-ctx="${esc(v)}">${esc(l)}<sup>${count(v)}</sup></button>`)
+        .join("");
+    const thumb = $(".seg__thumb", filters);
+    const place = () => {
+      const b = $('button[aria-pressed="true"]', filters);
+      thumb.style.setProperty("--x", b.offsetLeft + "px");
+      thumb.style.setProperty("--w", b.offsetWidth + "px");
+    };
+    filters.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn || btn.getAttribute("aria-pressed") === "true") return;
+      $$("button", filters).forEach((b) => b.setAttribute("aria-pressed", b === btn));
+      place();
+      const ctx = btn.dataset.ctx;
+      let n = 0;
+      rows.forEach((row) => {
+        const show = !ctx || row.dataset.ctx === ctx;
+        row._show = show;
+        if (show) {
+          n++;
+          if (row.hidden) {
+            row.hidden = false;
+            row.classList.add("is-out");
+            requestAnimationFrame(() => requestAnimationFrame(() => row.classList.remove("is-out")));
+          } else {
+            row.classList.remove("is-out");
+          }
+        } else if (!row.hidden) {
+          row.classList.add("is-out");
+          setTimeout(() => {
+            if (!row._show) row.hidden = true;
+          }, 280);
+        }
+      });
+      setCount(n);
+      setTimeout(() => PF.scan(list), 320);
+    });
+    place();
+    addEventListener("resize", place);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+  } else {
+    filters.hidden = true;
   }
 
-  /* ---------- Veille technologique ---------- */
-  const vl = D.veille;
-  if (vl && vl.sujet) {
-    const arts = (vl.articles || [])
-      .map(
-        (a) => `<li class="article">
-          ${safeUrl(a.url) ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.titre)} ↗</a>` : `<strong>${esc(a.titre)}</strong>`}
-          <span class="mono">${esc([a.source, a.date].filter(Boolean).join(" · "))}</span>
-        </li>`
-      )
+  /* ----- Vidéos : aperçu au survol, lecteur en grand ----- */
+  rows.forEach((row) => {
+    const v = $(".row__media video", row);
+    if (!v || reduceMotion || !finePointer) return;
+    row.addEventListener("mouseenter", () => v.play().catch(() => {}));
+    row.addEventListener("mouseleave", () => {
+      v.pause();
+      v.currentTime = 0;
+    });
+  });
+  if (!finePointer && !reduceMotion && "IntersectionObserver" in window) {
+    // Sur écran tactile : l'aperçu se lance quand la ligne est bien visible
+    const vio = new IntersectionObserver(
+      (entries) => entries.forEach((en) => (en.isIntersecting ? en.target.play().catch(() => {}) : en.target.pause())),
+      { threshold: 0.6 }
+    );
+    $$(".row__media video", list).forEach((v) => vio.observe(v));
+  }
+  const modal = $("#videoModal");
+  const modalBody = $("#modalBody");
+  list.addEventListener("click", (e) => {
+    const btn = e.target.closest(".play");
+    if (!btn) return;
+    const src = btn.dataset.video;
+    const yt = youtubeId(src);
+    modalBody.innerHTML = yt
+      ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0" title="${T("Vidéo YouTube", "YouTube video")}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
+      : `<video src="${esc(src)}" controls autoplay playsinline></video>`;
+    modal.showModal();
+  });
+  $("#modalClose").addEventListener("click", () => modal.close());
+  modal.addEventListener("click", (e) => e.target === modal && modal.close()); // clic à côté de la vidéo
+  modal.addEventListener("close", () => (modalBody.innerHTML = "")); // arrête la lecture
+
+  /* ----- Transition vers la fiche : le titre cliqué devient le titre de la fiche ----- */
+  list.addEventListener("click", (e) => {
+    const a = e.target.closest(".row__link");
+    if (!a) return;
+    $$(".row__title", list).forEach((t) => (t.style.viewTransitionName = ""));
+    $(".row__title", a).style.viewTransitionName = "fiche-title";
+  });
+  // Retour depuis une fiche (index.html#r-<id>) : on retrouve la ligne, brièvement mise en avant
+  const back = /^#r-(.+)$/.exec(location.hash);
+  const backRow = back && document.getElementById("r-" + decodeURIComponent(back[1]));
+  if (backRow) {
+    backRow.removeAttribute("data-reveal");
+    backRow.classList.add("is-flash");
+    const t = $(".row__title", backRow);
+    t.style.viewTransitionName = "fiche-title";
+    setTimeout(() => (t.style.viewTransitionName = ""), 1500);
+  }
+
+  /* ----- Documents de l'épreuve ----- */
+  const docsE5 = (D.documentsE5 || []).filter((d) => safeUrl(d.url) && has(d.label));
+  if (docsE5.length) {
+    $("#docsE5").innerHTML = docsE5
+      .map((d) => `<li><a class="btn btn--sm" href="${esc(d.url)}" target="_blank" rel="noopener">${icon("download")}<span>${h(d.label)}</span></a></li>`)
       .join("");
+  } else {
+    $("#docsE5Wrap").hidden = true;
+  }
+
+  /* ================= Épreuve E6 ================= */
+  const picks = ((D.epreuveE6 || {}).realisations || []).map((id) => all.find((pr) => pr.id === id)).filter(Boolean);
+  $("#e6Selection").innerHTML = picks.length
+    ? `<div class="e6">${picks
+        .map(
+          (pr, i) => `<article class="e6__card">
+            <span class="e6__num" aria-hidden="true">${i + 1}</span>
+            ${ctxBadge(pr.contexte)}
+            <h3><a href="${ficheUrl(pr)}">${h(pr.titre)}</a></h3>
+            ${has(pr.description) ? `<p>${h(pr.description)}</p>` : ""}
+            ${tags(pr.tags)}
+            <span class="link" aria-hidden="true">${T("Voir la fiche", "View details")}${icon("arrow")}</span>
+          </article>`
+        )
+        .join("")}</div>`
+    : `<p class="e6__empty">${icon("clock")}<span>${T("Les deux réalisations présentées à l'épreuve sont en cours de sélection.", "The two projects presented at the exam are being selected.")}</span></p>`;
+
+  /* ================= Veille ================= */
+  const vl = D.veille || {};
+  if (has(vl.sujet)) {
+    const tools = keep(vl.outils);
+    const arts = (vl.articles || []).filter((a) => has(a.titre));
+    const artHtml = (a) => {
+      const inner = `<strong>${h(a.titre)}</strong><span class="when">${esc([txt(a.source), txt(a.date)].filter(Boolean).join(" · "))}</span>`;
+      return `<li class="art">${safeUrl(a.url) ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${inner}${icon("ext")}</a>` : `<div>${inner}<span></span></div>`}</li>`;
+    };
+    const empty = !tools.length && !arts.length;
     $("#veilleBox").innerHTML = `
-      <div class="veille__intro">
-        <p class="eyebrow mono">Sujet de veille</p>
-        <h3>${esc(vl.sujet)}</h3>
-        <p>${esc(vl.description)}</p>
+      <div class="veille__topic" data-reveal>
+        <p class="kicker">${T("Sujet de veille", "Watch topic")}</p>
+        <h3>${h(vl.sujet)}</h3>
+        ${has(vl.description) ? `<p>${h(vl.description)}</p>` : ""}
       </div>
-      <div class="veille__side">
-        <h4>Outils et sources</h4>
-        ${chips(vl.outils || [])}
+      <div class="veille__side" data-reveal>
+        ${tools.length ? `<p class="kicker">${T("Outils et sources", "Tools and sources")}</p>${tags(tools)}` : ""}
+        ${empty ? `<p class="kicker">${T("Outils et sources", "Tools and sources")}</p><p class="veille__note">${T("Sources et articles en cours de sélection.", "Sources and articles are being selected.")}</p>` : ""}
       </div>
-      ${arts ? `<div class="veille__articles"><h4>Articles récents</h4><ul>${arts}</ul></div>` : ""}`;
+      ${arts.length ? `<div class="veille__arts" data-reveal><p class="kicker">${T("Articles récents", "Recent articles")}</p><ul>${arts.map(artHtml).join("")}</ul></div>` : ""}`;
   } else {
     $("#veille").hidden = true;
-    const a = document.querySelector('.nav__links a[href="#veille"]');
-    if (a) a.hidden = true;
+    $$('a[href="#veille"]').forEach((a) => (a.hidden = true));
   }
 
-  /* ---------- Parcours ---------- */
-  $("#timeline").innerHTML = D.parcours
-    .map(
-      (it) => `<li class="tl-item tl-item--${it.type === "formation" ? "formation" : "experience"}">
-        <div class="tl-meta"><span class="tl-badge">${it.type === "formation" ? "Formation" : "Expérience"}</span><span>${esc(it.periode)}</span></div>
-        <h3>${esc(it.titre)}</h3>
-        <p class="tl-lieu">${esc(it.lieu)}</p>
-        ${it.details ? `<p>${esc(it.details)}</p>` : ""}
-        ${it.lien && safeUrl(it.lien.url) ? `<p class="tl-link"><a href="${esc(it.lien.url)}">${esc(it.lien.label)}</a></p>` : ""}
-      </li>`
-    )
-    .join("");
+  /* ================= Parcours ================= */
+  const NOW = /aujourd|present|présent|en cours/i;
+  const tlItem = (it) => {
+    const now = NOW.test(it.periode || "");
+    return `<li class="tl__item${now ? " is-now" : ""}" data-reveal>
+      ${has(it.periode) ? `<p class="tl__when">${h(it.periode)}${now ? `<b>${T("En cours", "Ongoing")}</b>` : ""}</p>` : ""}
+      <h4 class="tl__title">${h(it.titre)}</h4>
+      ${has(it.lieu) ? `<p class="tl__where">${h(it.lieu)}</p>` : ""}
+      ${has(it.details) ? `<p class="tl__what">${h(it.details)}</p>` : ""}
+      ${it.lien && safeUrl(it.lien.url) ? `<a class="link tl__link" href="${esc(it.lien.url)}">${h(String(it.lien.label || "").replace(/\s*[→↗]\s*$/, ""))}${icon("arrow")}</a>` : ""}
+    </li>`;
+  };
+  const steps = (D.parcours || []).filter((it) => has(it.titre));
+  $("#tlExp").innerHTML = steps.filter((it) => it.type !== "formation").map(tlItem).join("");
+  $("#tlForm").innerHTML = steps.filter((it) => it.type === "formation").map(tlItem).join("");
 
-  if (D.certifications.length) {
-    $("#certs").innerHTML = D.certifications
+  const certs = (D.certifications || []).filter((c) => has(c.nom));
+  if (certs.length) {
+    $("#certs").innerHTML = certs
       .map((c) => {
-        const nom = safeUrl(c.lien) ? `<a href="${esc(c.lien)}" target="_blank" rel="noopener">${esc(c.nom)}</a>` : esc(c.nom);
-        return `<li class="cert"><strong>${nom}</strong><span>${esc([c.organisme, c.annee].filter(Boolean).join(" · "))}</span></li>`;
+        const nom = safeUrl(c.lien) ? `<a class="link" href="${esc(c.lien)}" target="_blank" rel="noopener">${h(c.nom)}${icon("ext")}</a>` : h(c.nom);
+        return `<li class="cert" data-reveal><span class="cert__name">${nom}</span><span class="cert__date">${h(c.annee)}</span><span class="cert__org">${h(c.organisme)}</span></li>`;
       })
       .join("");
   } else {
     $("#certsWrap").hidden = true;
   }
 
-  /* ---------- Documents de l'épreuve ---------- */
-  const docsE5 = (D.documentsE5 || []).filter((d) => safeUrl(d.url));
-  if (docsE5.length) {
-    $("#docsE5").innerHTML = docsE5
-      .map((d) => `<li><a class="btn btn--ghost" href="${esc(d.url)}" target="_blank" rel="noopener">📄 ${esc(d.label)}</a></li>`)
-      .join("");
-  } else {
-    $("#docsE5Wrap").hidden = true;
-  }
-
-  /* ---------- Contact ---------- */
-  const ct = D.contact;
-  const emailLink = $("#emailLink");
+  /* ================= Contact ================= */
+  const ct = D.contact || {};
+  const status = $("#copied");
+  // L'adresse n'apparaît jamais dans la page : elle est assemblée au moment du clic
   const emailAddr = () => (Array.isArray(ct.email) ? ct.email.join("@") : String(ct.email || ""));
-  emailLink.href = "#contact";
-  emailLink.addEventListener("click", (e) => {
+  $("#emailLink").addEventListener("click", (e) => {
     e.preventDefault();
     const url = "mailto:" + emailAddr();
     if (window.top !== window.self) {
       // Dans un cadre (aperçu intégré), un lien mailto direct affiche une page blanche
       const w = window.open(url, "_blank", "noopener");
-      if (!w) $("#copied").textContent = T("Utilise « Copier l'adresse » pour m'écrire.", "Use “Copy address” to write to me.");
+      if (!w) status.textContent = T("Utilise « Copier l'adresse » pour m'écrire.", "Use “Copy address” to write to me.");
     } else {
       location.href = url;
     }
@@ -248,118 +388,356 @@
   $("#copyEmail").addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(emailAddr());
-      $("#copied").textContent = T("Adresse copiée ✓");
+      status.textContent = T("Adresse copiée", "Address copied");
     } catch (e) {
-      $("#copied").textContent = T("Copie impossible sur ce navigateur.", "Copying is not possible in this browser.");
+      status.textContent = T("Copie impossible sur ce navigateur.", "Copying is not possible in this browser.");
     }
-    setTimeout(() => ($("#copied").textContent = ""), 2500);
+    setTimeout(() => (status.textContent = ""), 2600);
   });
 
-  const icons = {
-    github: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-6 0-1.2.5-2.3 1.3-3.1-.2-.4-.6-1.6 0-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.6.2 2.8 0 3.2.8.8 1.3 1.9 1.3 3.1 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></svg>',
-    linkedin: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.4 20.5h-3.6v-5.6c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9v5.7H9.3V9h3.4v1.6h.1c.5-.9 1.6-1.8 3.4-1.8 3.6 0 4.3 2.4 4.3 5.5v6.2zM5.3 7.4a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2zM7.1 20.5H3.5V9h3.6v11.5zM22.2 0H1.8C.8 0 0 .8 0 1.7v20.6c0 .9.8 1.7 1.8 1.7h20.4c1 0 1.8-.8 1.8-1.7V1.7C24 .8 23.2 0 22.2 0z"/></svg>',
-    link: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0zM8.5 19.8a4.3 4.3 0 0 1-3-7.3l2.1-2.1a1 1 0 0 1 1.4 1.4L6.9 14a2.3 2.3 0 0 0 3.2 3.2l2.1-2.1a1 1 0 1 1 1.4 1.4l-2.1 2.1a4.3 4.3 0 0 1-3 1.2zm7.9-6.5a1 1 0 0 1-.7-1.7l2.1-2.1A2.3 2.3 0 0 0 14.6 6.3L12.5 8.4a1 1 0 0 1-1.4-1.4l2.1-2.1a4.3 4.3 0 0 1 6.1 6.1l-2.1 2.1a1 1 0 0 1-.8.2z"/></svg>',
+  const handle = (u) => {
+    try {
+      const x = new URL(u);
+      return (x.hostname.replace(/^www\./, "") + x.pathname).replace(/\/$/, "");
+    } catch (e) {
+      return "";
+    }
   };
   const socials = [
-    ct.github && { url: ct.github, label: "GitHub", icon: icons.github },
-    ct.linkedin && { url: ct.linkedin, label: "LinkedIn", icon: icons.linkedin },
-    ct.autre && ct.autre.url && { url: ct.autre.url, label: ct.autre.label || "Lien", icon: icons.link },
+    ct.github && { url: ct.github, label: "GitHub", ico: "github" },
+    ct.linkedin && { url: ct.linkedin, label: "LinkedIn", ico: "linkedin" },
+    ct.autre && ct.autre.url && { url: ct.autre.url, label: txt(ct.autre.label) || T("Lien", "Link"), ico: "link" },
   ].filter((s) => s && safeUrl(s.url));
   $("#socials").innerHTML = socials
-    .map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${s.icon}${esc(s.label)}</a></li>`)
+    .map(
+      (s) => `<li class="social" data-reveal><a href="${esc(s.url)}" target="_blank" rel="noopener">${icon(s.ico)}<span class="social__name">${esc(s.label)}</span><span class="social__handle">${esc(handle(s.url))}</span>${icon("ext", "ico--ext")}</a></li>`
+    )
     .join("");
 
-  $("#footerTxt").textContent = `© ${new Date().getFullYear()} ${nomComplet}`;
+  /* ================= Animations de la page ================= */
 
-  /* ---------- Délai d'apparition en cascade ---------- */
-  document.querySelectorAll(".projects, .skills, .timeline").forEach((list) =>
-    [...list.children].forEach((el, i) => el.style.setProperty("--i", i))
-  );
-
-  /* ---------- Titre « machine à écrire » ---------- */
-  const titres = (p.titresAnimes || []).filter(Boolean);
-  const typed = $("#typed");
-  if (!titres.length) {
-    typed.textContent = $("#heroTitre").textContent = p.titre;
-  } else if (reduceMotion) {
-    typed.textContent = titres[0];
-    $("#heroTitre").textContent = titres.join(" · ");
-  } else {
-    $("#heroTitre").textContent = titres.join(" · ");
-    let ti = 0, ci = 0, del = false;
-    const tick = () => {
-      const word = titres[ti];
-      ci += del ? -1 : 1;
-      typed.textContent = word.slice(0, ci);
-      let wait = del ? 35 : 70;
-      if (!del && ci === word.length) { del = true; wait = 1800; }
-      else if (del && ci === 0) { del = false; ti = (ti + 1) % titres.length; wait = 350; }
-      setTimeout(tick, wait);
-    };
-    tick();
+  /* ----- Chiffres clés : comptage à l'apparition ----- */
+  const statsEl = $("#stats");
+  if (!reduceMotion && "IntersectionObserver" in window) {
+    const cio = new IntersectionObserver(
+      ([en]) => {
+        if (!en.isIntersecting) return;
+        cio.disconnect();
+        $$("[data-count]", statsEl).forEach((el) => {
+          const end = +el.dataset.count;
+          const t0 = performance.now();
+          const step = (now) => {
+            const k = Math.min(1, (now - t0) / 1300);
+            el.textContent = Math.round(end * (1 - Math.pow(1 - k, 4)));
+            if (k < 1) requestAnimationFrame(step);
+          };
+          el.textContent = "0";
+          requestAnimationFrame(step);
+        });
+      },
+      { threshold: 0.4 }
+    );
+    cio.observe(statsEl);
   }
 
-  /* ---------- Fond de l'accueil : vidéo ou particules interactives ---------- */
+  /* ----- Lien actif du menu selon la section visible ----- */
+  if ("IntersectionObserver" in window) {
+    const spy = new IntersectionObserver(
+      (entries) =>
+        entries.forEach((en) => {
+          if (en.isIntersecting) PF.setActive(en.target.id === "hero" ? "" : "#" + en.target.id);
+        }),
+      { rootMargin: "-45% 0px -50% 0px" }
+    );
+    $$("main > section[id]").forEach((s) => spy.observe(s));
+  }
+
+  /* ----- Portrait : léger effet de profondeur quand la souris bouge ----- */
+  const hero = $("#hero");
+  const pin = $(".portrait__in");
+  if (finePointer && !reduceMotion && pin) {
+    hero.addEventListener("pointermove", (e) => {
+      const r = hero.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5;
+      const y = (e.clientY - r.top) / r.height - 0.5;
+      pin.style.transform = `translate(${(-x * 18).toFixed(1)}px, ${(-y * 14).toFixed(1)}px)`;
+    });
+    hero.addEventListener("pointerleave", () => (pin.style.transform = ""));
+  }
+
+  /* ----- Outils communs aux animations dessinées (canvas) ----- */
+  const accent = () => getComputedStyle(root).getPropertyValue("--accent").trim() || "#11656f";
+  // Lance une animation qui se met en pause hors de l'écran ou quand l'onglet est caché
+  function animate(canvas, scene) {
+    const ctx = canvas.getContext("2d");
+    let w = 0, h2 = 0, running = false, onScreen = false, last = 0;
+    const paint = (dt) => scene.frame(ctx, w, h2, dt, accent());
+    const resize = () => {
+      const dpr = Math.min(devicePixelRatio || 1, 2);
+      w = canvas.clientWidth;
+      h2 = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h2 * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (scene.setup) scene.setup(w, h2);
+      paint(0);
+    };
+    const loop = (ts) => {
+      if (!running) return;
+      const dt = last ? Math.min(50, ts - last) : 16;
+      last = ts;
+      paint(dt);
+      requestAnimationFrame(loop);
+    };
+    const sync = () => {
+      const should = !reduceMotion && onScreen && !document.hidden;
+      if (should && !running) {
+        running = true;
+        last = 0;
+        requestAnimationFrame(loop);
+      } else if (!should) running = false;
+    };
+    if ("IntersectionObserver" in window) new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; sync(); }).observe(canvas);
+    else onScreen = true;
+    document.addEventListener("visibilitychange", sync);
+    new MutationObserver(() => paint(0)).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-palette", "style"] });
+    let rt;
+    addEventListener("resize", () => {
+      clearTimeout(rt);
+      rt = setTimeout(resize, 150);
+    });
+    resize();
+    sync();
+    return { paint: () => paint(0), canvas };
+  }
+
+  /* ----- Illustration « du son au réseau » -----
+     Un signal audio (onde) est échantillonné, découpé en paquets, puis distribué par un
+     commutateur : c'est le principe de l'audio sur IP (Dante), mon point d'entrée dans les réseaux. */
+  function signalScene() {
+    let t = 0, spawn = 0, lane = 0, sw = 0;
+    const packets = []; // sur le câble principal : { x }
+    const flights = []; // sur une branche : { lane, k } avec k de 0 à 1
+    const pulses = [0, 0, 0];
+    const TAU = Math.PI * 2;
+    const geo = (w, hh) => {
+      const cy = hh / 2;
+      const xA = w * 0.34, xS = w * 0.66, xE = w - 16;
+      return { cy, xA, xS, xE, ends: [0.17, 0.5, 0.83].map((k) => hh * k), xQ: xA - Math.min(120, w * 0.13) };
+    };
+    const wave = (x, g, hh) => {
+      const amp = hh * 0.3 * Math.min(1, x / 46);
+      return g.cy + amp * (0.62 * Math.sin(x * 0.043 - t * 2.3) + 0.38 * Math.sin(x * 0.019 - t * 1.25 + 1.7));
+    };
+    const bez = (g, i, k) => {
+      const x0 = g.xS + 17, y0 = g.cy, x1 = g.xE - 9, y1 = g.ends[i], mx = (x0 + x1) / 2, u = 1 - k;
+      return [u * u * u * x0 + 3 * u * u * k * mx + 3 * u * k * k * mx + k * k * k * x1, u * u * u * y0 + 3 * u * u * k * y0 + 3 * u * k * k * y1 + k * k * k * y1];
+    };
+    const rr = (ctx, x, y, w, hh, r) => {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + hh, r);
+      ctx.arcTo(x + w, y + hh, x, y + hh, r);
+      ctx.arcTo(x, y + hh, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    };
+    return {
+      setup(w, hh) {
+        if (!reduceMotion) return;
+        // Image fixe représentative quand les animations sont désactivées
+        const g = geo(w, hh);
+        packets.length = flights.length = 0;
+        for (let k = 0.15; k < 1; k += 0.3) packets.push({ x: g.xA + 14 + (g.xS - 22 - g.xA - 14) * k });
+        flights.push({ lane: 0, k: 0.55 }, { lane: 2, k: 0.3 });
+      },
+      frame(ctx, w, hh, dt, color) {
+        const g = geo(w, hh);
+        const sec = dt / 1000;
+        // --- mise à jour ---
+        t += sec;
+        spawn += dt;
+        if (!reduceMotion && spawn > 520) {
+          spawn = 0;
+          packets.push({ x: g.xA + 14 });
+        }
+        const v = Math.max(64, w * 0.085);
+        for (let i = packets.length - 1; i >= 0; i--) {
+          packets[i].x += v * sec;
+          if (packets[i].x >= g.xS - 22) {
+            packets.splice(i, 1);
+            flights.push({ lane: lane++ % 3, k: 0 });
+            sw = 1;
+          }
+        }
+        for (let i = flights.length - 1; i >= 0; i--) {
+          flights[i].k += sec / 0.95;
+          if (flights[i].k >= 1) {
+            pulses[flights[i].lane] = 1;
+            flights.splice(i, 1);
+          }
+        }
+        sw = Math.max(0, sw - sec / 0.5);
+        for (let i = 0; i < 3; i++) pulses[i] = Math.max(0, pulses[i] - sec / 0.8);
+
+        // --- dessin ---
+        ctx.clearRect(0, 0, w, hh);
+        ctx.lineCap = ctx.lineJoin = "round";
+        ctx.strokeStyle = ctx.fillStyle = color;
+
+        // axe du signal
+        ctx.globalAlpha = 0.16;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, g.cy);
+        ctx.lineTo(g.xA - 6, g.cy);
+        ctx.stroke();
+        // onde continue
+        ctx.globalAlpha = 0.95;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        for (let x = 0; x <= g.xQ; x += 3) {
+          const y = wave(x, g, hh);
+          if (x) ctx.lineTo(x, y);
+          else ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+        // onde estompée dans la zone d'échantillonnage
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        for (let x = g.xQ; x <= g.xA - 6; x += 3) {
+          const y = wave(x, g, hh);
+          if (x === g.xQ) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        // échantillons : une tige et un point par mesure
+        for (let x = g.xQ + 5; x < g.xA - 8; x += 11) {
+          const y = wave(x, g, hh);
+          ctx.globalAlpha = 0.5;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x, g.cy);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.arc(x, y, 2.6, 0, TAU);
+          ctx.fill();
+        }
+        // convertisseur
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(g.xA + 3, g.cy, 8, 0, TAU);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(g.xA + 3, g.cy, 2.6, 0, TAU);
+        ctx.fill();
+
+        // câble principal et paquets
+        ctx.globalAlpha = 0.28;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(g.xA + 13, g.cy);
+        ctx.lineTo(g.xS - 19, g.cy);
+        ctx.stroke();
+        for (const pk of packets) {
+          ctx.globalAlpha = 0.95 * Math.min(1, (pk.x - g.xA - 12) / 16);
+          rr(ctx, pk.x - 8, g.cy - 4, 16, 8, 3);
+          ctx.fill();
+        }
+
+        // branches vers les équipements
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i < 3; i++) {
+          const x0 = g.xS + 17, x1 = g.xE - 9, mx = (x0 + x1) / 2;
+          ctx.globalAlpha = 0.28;
+          ctx.beginPath();
+          ctx.moveTo(x0, g.cy);
+          ctx.bezierCurveTo(mx, g.cy, mx, g.ends[i], x1, g.ends[i]);
+          ctx.stroke();
+        }
+        for (const f of flights) {
+          const [x, y] = bez(g, f.lane, f.k);
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.arc(x, y, 3.2, 0, TAU);
+          ctx.fill();
+        }
+
+        // commutateur
+        ctx.globalAlpha = 0.1 + sw * 0.25;
+        rr(ctx, g.xS - 16, g.cy - 16, 32, 32, 8);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.lineWidth = 1.8;
+        rr(ctx, g.xS - 16, g.cy - 16, 32, 32, 8);
+        ctx.stroke();
+        for (let i = 0; i < 4; i++) {
+          ctx.globalAlpha = 0.45 + 0.55 * (i === lane % 4 ? sw : 0);
+          ctx.beginPath();
+          ctx.arc(g.xS - 6 + (i % 2) * 12, g.cy - 6 + (i > 1 ? 12 : 0), 2, 0, TAU);
+          ctx.fill();
+        }
+
+        // équipements
+        for (let i = 0; i < 3; i++) {
+          const y = g.ends[i], pz = pulses[i];
+          if (pz > 0) {
+            ctx.globalAlpha = pz * 0.45;
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.arc(g.xE, y, 7 + (1 - pz) * 13, 0, TAU);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 0.14 + pz * 0.7;
+          ctx.beginPath();
+          ctx.arc(g.xE, y, 7, 0, TAU);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(g.xE, y, 7, 0, TAU);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      },
+    };
+  }
+  const signalCanvas = $("#signalCanvas");
+  if (signalCanvas) animate(signalCanvas, signalScene());
+
+  /* ----- Fond de l'accueil : vidéo, particules interactives ou autres scènes ----- */
   const heroVideo = $("#heroVideo");
+  const heroCanvas = $("#heroCanvas");
+  const hint = $("#heroHint");
   if (safeUrl(p.videoFond)) {
     heroVideo.src = p.videoFond;
     heroVideo.hidden = false;
-    $("#heroCanvas").hidden = true;
-    $("#heroHint").hidden = true;
-    if (reduceMotion) heroVideo.removeAttribute("autoplay"), heroVideo.pause();
+    heroCanvas.hidden = true;
+    hint.style.visibility = "hidden";
+    if (reduceMotion) {
+      heroVideo.removeAttribute("autoplay");
+      heroVideo.pause();
+    }
   } else {
-    const fond = document.documentElement.dataset.fond;
-    const cv = $("#heroCanvas");
-    if (fond !== "particules") $("#heroHint").hidden = true;
-    if (fond === "particules") initParticles(cv);
-    else if (fond === "reseau") runCanvas(cv, networkScene());
-    else if (fond === "ondes") runCanvas(cv, wavesScene());
-    else cv.hidden = true; // grille, degrade, aucun : fonds en CSS
-  }
-
-  /* Boucle d'animation commune : taille, pause hors écran, couleur du thème */
-  function runCanvas(canvas, scene) {
-    const ctx = canvas.getContext("2d");
-    let w = 0, h = 0, color = "#60a5fa", running = false, onScreen = true, last = 0, t = 0;
-    const readColor = () => (color = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || color);
-    const draw = (dt) => scene.frame(ctx, w, h, dt, t, color);
-    function resize() {
-      const dpr = Math.min(devicePixelRatio || 1, 2);
-      w = canvas.clientWidth; h = canvas.clientHeight;
-      canvas.width = w * dpr; canvas.height = h * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      scene.setup(w, h);
-      draw(0);
-    }
-    function loop(ts) {
-      if (!running) return;
-      const dt = last ? Math.min(50, ts - last) : 16;
-      last = ts; t += dt;
-      draw(dt);
-      requestAnimationFrame(loop);
-    }
-    const setRunning = () => {
-      const should = !reduceMotion && onScreen && !document.hidden;
-      if (should && !running) { running = true; last = 0; requestAnimationFrame(loop); }
-      else if (!should) running = false;
-    };
-    new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; setRunning(); }).observe(canvas);
-    document.addEventListener("visibilitychange", setRunning);
-    new MutationObserver(() => { readColor(); draw(0); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-palette"] });
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColor(); draw(0); });
-    let rt;
-    addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 150); });
-    readColor(); resize(); setRunning();
+    const fond = root.dataset.fond;
+    if (fond === "particules") initParticles(heroCanvas);
+    else if (fond === "reseau") animate(heroCanvas, networkScene());
+    else if (fond === "ondes") animate(heroCanvas, wavesScene());
+    else heroCanvas.hidden = true; // grille, degrade, aucun : fonds en CSS
   }
 
   /* Fond « réseau » : topologie fixe, des paquets circulent lentement entre les nœuds */
   function networkScene() {
     let nodes = [], edges = [], packets = [];
     return {
-      setup(w, h) {
-        const step = Math.max(110, Math.min(w, h) / 4.5);
+      setup(w, hh) {
+        const step = Math.max(110, Math.min(w, hh) / 4.5);
         nodes = [];
-        for (let y = step / 2; y < h; y += step)
+        for (let y = step / 2; y < hh; y += step)
           for (let x = step / 2; x < w; x += step)
             if (Math.random() < 0.72)
               nodes.push({ x: x + (Math.random() - 0.5) * step * 0.6, y: y + (Math.random() - 0.5) * step * 0.6, hub: Math.random() < 0.12, glow: 0 });
@@ -368,61 +746,79 @@
           nodes
             .map((b, j) => [j, Math.hypot(a.x - b.x, a.y - b.y)])
             .filter(([j]) => j > i)
-            .sort((p, q) => p[1] - q[1])
+            .sort((m, n) => m[1] - n[1])
             .slice(0, 2)
             .forEach(([j, d]) => d < step * 1.7 && edges.push({ a: i, b: j, d }));
         });
         packets = [];
       },
-      frame(ctx, w, h, dt, t, color) {
-        ctx.clearRect(0, 0, w, h);
+      frame(ctx, w, hh, dt, color) {
+        ctx.clearRect(0, 0, w, hh);
         ctx.strokeStyle = ctx.fillStyle = color;
         ctx.lineWidth = 1;
         ctx.globalAlpha = 0.16;
         ctx.beginPath();
-        for (const e of edges) { ctx.moveTo(nodes[e.a].x, nodes[e.a].y); ctx.lineTo(nodes[e.b].x, nodes[e.b].y); }
+        for (const e of edges) {
+          ctx.moveTo(nodes[e.a].x, nodes[e.a].y);
+          ctx.lineTo(nodes[e.b].x, nodes[e.b].y);
+        }
         ctx.stroke();
         if (edges.length && packets.length < Math.max(3, edges.length / 8) && Math.random() < dt / 260) {
-          const e = edges[(Math.random() * edges.length) | 0];
-          packets.push({ e, p: 0, fwd: Math.random() < 0.5 });
+          packets.push({ e: edges[(Math.random() * edges.length) | 0], k: 0, fwd: Math.random() < 0.5 });
         }
         for (let i = packets.length - 1; i >= 0; i--) {
-          const k = packets[i], A = nodes[k.fwd ? k.e.a : k.e.b], B = nodes[k.fwd ? k.e.b : k.e.a];
-          k.p += (dt * 0.07) / k.e.d;
-          if (k.p >= 1) { B.glow = 1; packets.splice(i, 1); continue; }
-          const x = A.x + (B.x - A.x) * k.p, y = A.y + (B.y - A.y) * k.p;
+          const pk = packets[i], A = nodes[pk.fwd ? pk.e.a : pk.e.b], B = nodes[pk.fwd ? pk.e.b : pk.e.a];
+          pk.k += (dt * 0.07) / pk.e.d;
+          if (pk.k >= 1) {
+            B.glow = 1;
+            packets.splice(i, 1);
+            continue;
+          }
+          const x = A.x + (B.x - A.x) * pk.k, y = A.y + (B.y - A.y) * pk.k;
           ctx.globalAlpha = 0.9;
-          ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath();
+          ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+          ctx.fill();
           ctx.globalAlpha = 0.15;
-          ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath();
+          ctx.arc(x, y, 7, 0, Math.PI * 2);
+          ctx.fill();
         }
         for (const n of nodes) {
           n.glow = Math.max(0, n.glow - dt / 900);
           ctx.globalAlpha = 0.35 + n.glow * 0.6;
-          ctx.beginPath(); ctx.arc(n.x, n.y, n.hub ? 3.4 : 2, 0, Math.PI * 2); ctx.fill();
-          if (n.hub) { ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(n.x, n.y, 7, 0, Math.PI * 2); ctx.stroke(); }
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.hub ? 3.4 : 2, 0, Math.PI * 2);
+          ctx.fill();
+          if (n.hub) {
+            ctx.globalAlpha = 0.25;
+            ctx.beginPath();
+            ctx.arc(n.x, n.y, 7, 0, Math.PI * 2);
+            ctx.stroke();
+          }
         }
         ctx.globalAlpha = 1;
       },
     };
   }
 
-  /* Fond « ondes » : formes d'onde sonores qui ondulent lentement (clin d'œil à la régie son) */
+  /* Fond « ondes » : formes d'onde sonores qui ondulent lentement */
   function wavesScene() {
+    let t = 0;
     return {
-      setup() {},
-      frame(ctx, w, h, dt, t, color) {
-        ctx.clearRect(0, 0, w, h);
+      frame(ctx, w, hh, dt, color) {
+        t += dt;
+        ctx.clearRect(0, 0, w, hh);
         ctx.strokeStyle = color;
         ctx.lineWidth = 1.5;
         for (let k = 0; k < 4; k++) {
-          const amp = h * (0.05 + k * 0.022), f = 0.0042 + k * 0.0011, ph = t * 0.00035 * (k + 1), y0 = h * (0.62 + k * 0.045);
+          const amp = hh * (0.05 + k * 0.022), f = 0.0042 + k * 0.0011, ph = t * 0.00035 * (k + 1), y0 = hh * (0.62 + k * 0.045);
           ctx.globalAlpha = 0.1 + k * 0.06;
           ctx.beginPath();
           for (let x = 0; x <= w; x += 4) {
-            const env = Math.sin((x / w) * Math.PI);
-            const y = y0 + (Math.sin(x * f + ph) + 0.35 * Math.sin(x * f * 2.4 - ph * 1.6)) * amp * env;
-            x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+            const y = y0 + (Math.sin(x * f + ph) + 0.35 * Math.sin(x * f * 2.4 - ph * 1.6)) * amp * Math.sin((x / w) * Math.PI);
+            if (x) ctx.lineTo(x, y);
+            else ctx.moveTo(x, y);
           }
           ctx.stroke();
         }
@@ -431,31 +827,34 @@
     };
   }
 
+  /* Fond « particules » : un réseau vivant. La souris attire les nœuds ; un clic lance un « ping »
+     dont l'onde allume les nœuds qu'elle traverse. */
   function initParticles(canvas) {
     const ctx = canvas.getContext("2d");
-    const LINK = 120, MOUSE_R = 170, MAX = 140, PING_R = 280, PING_MS = 1400;
-    let lastTs = 0;
-    let w = 0, h = 0, pts = [], color = "#3ddc97", running = false, onScreen = true;
+    const LINK = 124, MOUSE_R = 180, MAX = 150, PING_R = 300, PING_MS = 1500;
+    let w = 0, hh = 0, pts = [], color = accent(), running = false, onScreen = true, lastTs = 0;
     const mouse = { x: -1e4, y: -1e4 };
     const waves = [];
-
-    const readColor = () => (color = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || color);
     const spawn = (x, y) => ({
-      x: x ?? Math.random() * w, y: y ?? Math.random() * h,
-      vx: (Math.random() - 0.5) * 0.5, vy: (Math.random() - 0.5) * 0.5, r: Math.random() * 1.6 + 0.8,
+      x: x ?? Math.random() * w,
+      y: y ?? Math.random() * hh,
+      vx: (Math.random() - 0.5) * 0.5,
+      vy: (Math.random() - 0.5) * 0.5,
+      r: Math.random() * 1.6 + 0.8,
       glow: 0, // 0 → 1 : nœud « touché » par l'onde du ping
     });
     function resize() {
       const dpr = Math.min(devicePixelRatio || 1, 2);
-      w = canvas.clientWidth; h = canvas.clientHeight;
-      canvas.width = w * dpr; canvas.height = h * dpr;
+      w = canvas.clientWidth;
+      hh = canvas.clientHeight;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(hh * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const n = Math.round(Math.min(110, (w * h) / 11000));
-      pts = Array.from({ length: n }, () => spawn());
+      pts = Array.from({ length: Math.round(Math.min(120, (w * hh) / 10500)) }, () => spawn());
       draw();
     }
     function draw() {
-      ctx.clearRect(0, 0, w, h);
+      ctx.clearRect(0, 0, w, hh);
       ctx.fillStyle = ctx.strokeStyle = color;
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i];
@@ -465,19 +864,30 @@
             const g = Math.max(a.glow, b.glow);
             ctx.globalAlpha = (1 - Math.sqrt(d2) / LINK) * (0.35 + g * 0.55);
             ctx.lineWidth = 1 + g * 0.8;
-            ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
           }
         }
-        const mx = a.x - mouse.x, my = a.y - mouse.y, md = Math.hypot(mx, my);
+        const md = Math.hypot(a.x - mouse.x, a.y - mouse.y);
         if (md < MOUSE_R) {
           ctx.globalAlpha = (1 - md / MOUSE_R) * 0.7;
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(mouse.x, mouse.y); ctx.stroke();
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(mouse.x, mouse.y);
+          ctx.stroke();
         }
         ctx.globalAlpha = 0.8;
-        ctx.beginPath(); ctx.arc(a.x, a.y, a.r * (1 + a.glow * 1.2), 0, Math.PI * 2); ctx.fill();
-        if (a.glow > 0.05) { // halo du nœud touché
-          ctx.globalAlpha = a.glow * 0.25;
-          ctx.beginPath(); ctx.arc(a.x, a.y, a.r + 6 + (1 - a.glow) * 6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.r * (1 + a.glow * 1.2), 0, Math.PI * 2);
+        ctx.fill();
+        if (a.glow > 0.05) {
+          ctx.globalAlpha = a.glow * 0.25; // halo du nœud touché
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, a.r + 6 + (1 - a.glow) * 6, 0, Math.PI * 2);
+          ctx.fill();
         }
       }
       // Ping : trois anneaux qui s'élargissent en ralentissant, et un point central qui s'éteint
@@ -485,13 +895,16 @@
         for (let k = 0; k < 3; k++) {
           const t = wv.t - k * 0.12;
           if (t <= 0 || t >= 1) continue;
-          const e = 1 - Math.pow(1 - t, 3); // ease-out
           ctx.globalAlpha = (1 - t) * (0.55 - k * 0.15);
           ctx.lineWidth = 2 - k * 0.5;
-          ctx.beginPath(); ctx.arc(wv.x, wv.y, e * PING_R, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(wv.x, wv.y, (1 - Math.pow(1 - t, 3)) * PING_R, 0, Math.PI * 2);
+          ctx.stroke();
         }
         ctx.globalAlpha = Math.max(0, 1 - wv.t * 3) * 0.8;
-        ctx.beginPath(); ctx.arc(wv.x, wv.y, 3 + wv.t * 10, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(wv.x, wv.y, 3 + wv.t * 10, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
@@ -508,7 +921,8 @@
             wv.hit.add(a);
             const f = 1 - d / PING_R;
             a.glow = Math.max(a.glow, 0.4 + f * 0.6);
-            a.vx += (dx / d) * f * 1.1; a.vy += (dy / d) * f * 1.1; // légère poussée, sans éparpiller
+            a.vx += (dx / d) * f * 1.1; // légère poussée, sans éparpiller
+            a.vy += (dy / d) * f * 1.1;
           }
         }
         if (wv.t > 1.3) waves.splice(i, 1);
@@ -516,131 +930,100 @@
       for (const a of pts) {
         a.glow = Math.max(0, a.glow - dt / 900);
         const dx = mouse.x - a.x, dy = mouse.y - a.y, d = Math.hypot(dx, dy);
-        if (d < MOUSE_R && d > 1) { a.vx += (dx / d) * 0.02; a.vy += (dy / d) * 0.02; } // attirées par la souris
-        a.vx += (Math.random() - 0.5) * 0.03; a.vy += (Math.random() - 0.5) * 0.03;
-        a.vx *= 0.985; a.vy *= 0.985;
+        if (d < MOUSE_R && d > 1) {
+          a.vx += (dx / d) * 0.02; // attirée par la souris
+          a.vy += (dy / d) * 0.02;
+        }
+        a.vx += (Math.random() - 0.5) * 0.03;
+        a.vy += (Math.random() - 0.5) * 0.03;
+        a.vx *= 0.985;
+        a.vy *= 0.985;
         const sp = Math.hypot(a.vx, a.vy);
-        if (sp > 2.5) { a.vx *= 2.5 / sp; a.vy *= 2.5 / sp; }
-        a.x += a.vx; a.y += a.vy;
-        if (a.x < 0 || a.x > w) { a.vx *= -1; a.x = Math.min(Math.max(a.x, 0), w); }
-        if (a.y < 0 || a.y > h) { a.vy *= -1; a.y = Math.min(Math.max(a.y, 0), h); }
+        if (sp > 2.5) {
+          a.vx *= 2.5 / sp;
+          a.vy *= 2.5 / sp;
+        }
+        a.x += a.vx;
+        a.y += a.vy;
+        if (a.x < 0 || a.x > w) {
+          a.vx *= -1;
+          a.x = Math.min(Math.max(a.x, 0), w);
+        }
+        if (a.y < 0 || a.y > hh) {
+          a.vy *= -1;
+          a.y = Math.min(Math.max(a.y, 0), hh);
+        }
       }
     }
     function loop(ts) {
       if (!running) return;
       const dt = lastTs ? Math.min(50, ts - lastTs) : 16;
       lastTs = ts;
-      update(dt); draw();
+      update(dt);
+      draw();
       requestAnimationFrame(loop);
     }
-    const setRunning = () => {
+    const sync = () => {
       const should = !reduceMotion && onScreen && !document.hidden;
-      if (should && !running) { running = true; lastTs = 0; requestAnimationFrame(loop); }
-      else if (!should) running = false;
+      if (should && !running) {
+        running = true;
+        lastTs = 0;
+        requestAnimationFrame(loop);
+      } else if (!should) running = false;
     };
 
-    const wrap = canvas.parentElement;
-    wrap.addEventListener("pointermove", (e) => {
+    const zone = canvas.parentElement; // toute la zone d'accueil
+    const at = (e) => {
       const r = canvas.getBoundingClientRect();
-      mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+      return [e.clientX - r.left, e.clientY - r.top];
+    };
+    zone.addEventListener("pointermove", (e) => {
+      [mouse.x, mouse.y] = at(e);
       if (reduceMotion) draw();
     });
-    wrap.addEventListener("pointerleave", () => { mouse.x = mouse.y = -1e4; if (reduceMotion) draw(); });
-    wrap.addEventListener("click", (e) => {
-      if (e.target.closest("a, button")) return;
-      const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      // « Ping » réseau : un nouveau nœud rejoint le réseau et une onde se propage
-      if (pts.length < MAX) { const q = spawn(x, y); q.vx = q.vy = 0; q.glow = 1; pts.push(q); }
+    zone.addEventListener("pointerleave", () => {
+      mouse.x = mouse.y = -1e4;
+      if (reduceMotion) draw();
+    });
+    zone.addEventListener("click", (e) => {
+      if (e.target.closest("a, button") || String(getSelection()).length) return;
+      const [x, y] = at(e);
+      // « Ping » : un nouveau nœud rejoint le réseau et une onde se propage
+      if (pts.length < MAX) {
+        const q = spawn(x, y);
+        q.vx = q.vy = 0;
+        q.glow = 1;
+        pts.push(q);
+      }
       if (waves.length < 4) waves.push({ x, y, t: 0, hit: new Set() });
-      if (reduceMotion) { for (const a of pts) if (Math.hypot(a.x - x, a.y - y) < PING_R) a.glow = 1; draw(); for (const a of pts) a.glow = 0; }
+      if (reduceMotion) {
+        for (const a of pts) if (Math.hypot(a.x - x, a.y - y) < PING_R) a.glow = 1;
+        draw();
+        for (const a of pts) a.glow = 0;
+      }
     });
 
-    new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; setRunning(); }).observe(canvas);
-    document.addEventListener("visibilitychange", setRunning);
-    new MutationObserver(() => { readColor(); draw(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-    matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readColor(); draw(); });
+    if ("IntersectionObserver" in window) new IntersectionObserver(([en]) => { onScreen = en.isIntersecting; sync(); }).observe(canvas);
+    document.addEventListener("visibilitychange", sync);
+    new MutationObserver(() => {
+      color = accent();
+      draw();
+    }).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-palette", "style"] });
     let rt;
-    addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(resize, 150); });
-    readColor(); resize(); setRunning();
-  }
-
-  /* ---------- Vidéos des projets : aperçu + lecteur ---------- */
-  const cards = [...projets.querySelectorAll(".project")];
-  cards.forEach((card) => {
-    const v = card.querySelector(".project__media video");
-    if (!v || reduceMotion) return;
-    if (finePointer) {
-      card.addEventListener("mouseenter", () => v.play().catch(() => {}));
-      card.addEventListener("mouseleave", () => { v.pause(); v.currentTime = 0; });
-    }
-  });
-  if (!finePointer && !reduceMotion) {
-    // Sur mobile : l'aperçu se lance quand la carte est bien visible
-    const vio = new IntersectionObserver(
-      (entries) => entries.forEach((en) => (en.isIntersecting ? en.target.play().catch(() => {}) : en.target.pause())),
-      { threshold: 0.6 }
-    );
-    projets.querySelectorAll(".project__media video").forEach((v) => vio.observe(v));
-  }
-
-  const modal = $("#videoModal");
-  const modalBody = $("#modalBody");
-  const closeModal = () => modal.open && modal.close();
-  projets.addEventListener("click", (e) => {
-    const btn = e.target.closest(".play-btn");
-    if (!btn) return;
-    const src = btn.dataset.video, yt = youtubeId(src);
-    modalBody.innerHTML = yt
-      ? `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0" title="Vidéo YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
-      : `<video src="${esc(src)}" controls autoplay playsinline></video>`;
-    modal.showModal();
-  });
-  $("#modalClose").addEventListener("click", closeModal);
-  modal.addEventListener("click", (e) => e.target === modal && closeModal()); // clic hors de la vidéo
-  modal.addEventListener("close", () => (modalBody.innerHTML = "")); // arrête la lecture
-
-  /* ---------- Cartes qui s'inclinent sous la souris ---------- */
-  if (finePointer && !reduceMotion) {
-    cards.forEach((card) => {
-      card.addEventListener("pointermove", (e) => {
-        const r = card.getBoundingClientRect();
-        const x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-        card.classList.add("tilting");
-        card.style.transform = `perspective(900px) rotateX(${(0.5 - y) * 8}deg) rotateY(${(x - 0.5) * 8}deg) translateY(-3px)`;
-        card.style.setProperty("--mx", `${x * 100}%`);
-        card.style.setProperty("--my", `${y * 100}%`);
-      });
-      card.addEventListener("pointerleave", () => {
-        card.classList.remove("tilting");
-        card.style.transform = "";
-      });
+    addEventListener("resize", () => {
+      clearTimeout(rt);
+      rt = setTimeout(resize, 150);
     });
+    resize();
+    sync();
   }
 
-  const links = $("#navLinks");
-  const navLinks = [...links.querySelectorAll("a")];
-  const spy = new IntersectionObserver(
-    (entries) =>
-      entries.forEach((en) => {
-        if (en.isIntersecting)
-          navLinks.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === `#${en.target.id}`));
-      }),
-    { rootMargin: "-45% 0px -50% 0px" }
-  );
-  document.querySelectorAll("main section[id]").forEach((s) => spy.observe(s));
-
-  /* ---------- Apparition au scroll ---------- */
-  const reveal = new IntersectionObserver(
-    (entries) =>
-      entries.forEach((en) => {
-        if (en.isIntersecting) {
-          en.target.classList.add("visible");
-          reveal.unobserve(en.target);
-        }
-      }),
-    { threshold: 0.1 }
-  );
-  document.querySelectorAll(".reveal").forEach((el) => reveal.observe(el));
-  /* ---------- Traduction des textes générés ---------- */
-  if (window.translateDOM) window.translateDOM(document.body);
+  /* ================= Mise en place finale ================= */
+  // Arrivée sur une ancre (#projets, #r-…) : position exacte dès le premier affichage
+  if (location.hash.length > 1) {
+    let target = null;
+    try { target = document.getElementById(decodeURIComponent(location.hash.slice(1))); } catch (e) {}
+    if (target) target.scrollIntoView({ behavior: "instant", block: target.classList.contains("row") ? "center" : "start" });
+  }
+  PF.finish();
 })();

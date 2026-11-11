@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Page introuvable — Shoghi Sheida</title>
+  <meta name="robots" content="noindex" />
+  <!-- Page autonome : elle doit s'afficher correctement quelle que soit l'adresse demandée -->
+  <style>
+    :root { --bg: #f4f7f7; --text: #0e1516; --muted: #50585a; --line: #b3bcbd; --accent: #11656f; --on: #fff; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #080b0c; --text: #e8eded; --muted: #9ca8ab; --line: #384044; --accent: #62c8cd; --on: #051113; } }
+    * { box-sizing: border-box; margin: 0; }
+    body { min-height: 100vh; min-height: 100svh; display: grid; place-items: center; padding: 32px 24px; background: var(--bg); color: var(--text); font: 400 17px/1.6 "Atkinson Hyperlegible Next", "Atkinson Hyperlegible", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+    main { width: min(640px, 100%); }
+    svg { width: 44px; height: 44px; color: var(--accent); margin-bottom: 40px; }
+    .code { font: 500 13px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); display: flex; align-items: center; gap: 12px; }
+    .code::after { content: ""; width: 30px; height: 1px; background: currentColor; }
+    h1 { margin: 18px 0 16px; font-size: clamp(2.6rem, 9vw, 5rem); line-height: 1; font-weight: 800; letter-spacing: -0.036em; }
+    p { color: var(--muted); max-width: 46ch; }
+    a.btn { display: inline-flex; align-items: center; gap: 10px; height: 52px; margin-top: 32px; padding: 0 24px; border-radius: 999px; background: var(--accent); color: var(--on); font-weight: 600; text-decoration: none; transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+    a.btn:hover { transform: translateY(-2px); }
+    a.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    hr { border: 0; border-top: 1px solid var(--line); margin: 0 0 32px; }
+  </style>
+</head>
+<body>
+  <main>
+    <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M22 9.5C22 6 19.5 4.5 16 4.5S10 6.500 10 10s2.500 4.800 6 6 6 2.500 6 6-2.500 5.500-6 5.500-6-1.500-6-5"/><circle cx="22" cy="9.5" r="2.4" fill="currentColor" stroke="none"/><circle cx="10" cy="22.5" r="2.4" fill="currentColor" stroke="none"/></svg>
+    <hr />
+    <p class="code">Erreur 404</p>
+    <h1>Paquet perdu en route.</h1>
+    <p>Cette page n'existe pas ou a été déplacée. Le reste du portfolio, lui, répond toujours.</p>
+    <a class="btn" id="home" href="./">Retour à l'accueil <span aria-hidden="true">→</span></a>
+  </main>
+  <script>
+    // Sur GitHub Pages, le site vit dans un sous-dossier portant le nom du dépôt : on y renvoie
+    (function () {
+      var seg = location.pathname.split("/")[1] || "";
+      var root = /\.github\.io$/.test(location.hostname) && seg && seg.indexOf(".") === -1 ? "/" + seg + "/" : "/";
+      document.getElementById("home").href = root;
+    })();
+  </script>
+</body>
+</html>

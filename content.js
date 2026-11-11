@@ -2,25 +2,26 @@
  * ============================================================
  *  CONTENU DU PORTFOLIO — c'est le SEUL fichier à modifier.
  * ============================================================
- *  Les valeurs entre « [ ] » restent à compléter.
+ *  Les passages entre « [ ] » restent à compléter. Ils ne sont PAS affichés sur le site
+ *  public : pour les voir (surlignés), ouvre le site avec  ?brouillon=1  à la fin de l'adresse.
  *  Pour retirer une section optionnelle, vide sa liste : [].
  */
 window.PORTFOLIO = {
   /*
    * APPARENCE
-   *  palette : "encre" (noir & blanc), "taupe", "prune", "framboise", "petrole", "violet"
-   *            (anciennes : "bleu", "ambre", "rouge")
+   *  palette : "petrole", "encre" (noir et blanc), "taupe", "prune", "framboise", "violet"
    *  accent  : une couleur au choix, ex. "#7e2a63" (remplace la palette)
-   *  fond    : fond de l'accueil — "grille", "degrade", "reseau", "ondes", "particules" ou "aucun"
-   *  avatar  : "illustration", "pochoir", "crayon" (dessins tirés de ta photo) ou "photo"
-   *  police  : "inter", "atkinson" (Atkinson Hyperlegible), "lexend" ou "opendyslexic"
+   *  fond    : fond de l'accueil — "particules", "reseau", "ondes", "grille", "degrade" ou "aucun"
+   *  avatar  : "gravure" (traits nets, s'adapte au thème), "crayon" (fusain), "illustration",
+   *            "pochoir" (dessins tirés de ta photo) ou "photo"
+   *  police  : "atkinson" (Atkinson Hyperlegible) ou "opendyslexic"
    *            (les visiteurs peuvent aussi activer OpenDyslexic avec le bouton « Aa »)
    */
   apparence: {
     palette: "petrole",
     accent: "",
     fond: "particules",
-    avatar: "crayon",
+    avatar: "gravure",
     police: "atkinson",
   },
 
@@ -36,12 +37,18 @@ window.PORTFOLIO = {
     ],
     accroche:
       "Curieux, rigoureux et passionné par l'univers IT, je me reconvertis vers les systèmes et réseaux après dix ans de régie technique dans le spectacle vivant. En BTS SIO SISR à My Digital School (Rennes), en alternance à Saint-Malo Agglomération.",
+    // Phrase mise en avant dans « À propos ». Les mots entre *étoiles* prennent la couleur d'accent.
+    // Laisse "" pour ne pas l'afficher.
+    signature: "Dix ans à faire circuler le son. Aujourd'hui, je fais circuler *les données*.",
     localisation: "Ille-et-Vilaine (35)",
     disponibilite: "En alternance — Saint-Malo Agglomération",
     photo: "assets/photo.jpg",
     cv: "", // ex. "assets/CV.pdf" (laisser vide pour masquer le bouton)
     videoFond: "", // ex. "assets/fond.mp4" — sinon animation de particules
   },
+
+  // Mots qui défilent dans le bandeau sous l'accueil
+  bandeau: ["Cisco", "Windows Server", "Active Directory", "PowerShell", "Linux", "GLPI", "OpenVPN", "VLAN", "Wireshark", "BitLocker", "Dante", "Jira"],
 
   apropos: [
     "Pendant dix ans, j'ai été régisseur son, vidéo et plateau dans le spectacle vivant et l'événementiel, notamment au Dôme Théâtre d'Albertville. J'y ai découvert les réseaux en configurant des systèmes audio sur IP (Dante) : c'est ce qui m'a donné envie d'en faire mon métier.",

@@ -1,137 +1,151 @@
 /* Fiche détaillée d'une réalisation : realisation.html?id=<id> */
 (function () {
   "use strict";
-  const D = window.PORTFOLIO;
-  const $ = (s) => document.querySelector(s);
-  const T = window.T || ((s) => s);
-  const esc = (s) =>
-    String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-  const safeUrl = (u) => (/^(https?:|\.?\/|assets\/|docs\/|[\w-]+\.html(\?|#|$))/i.test(u || "") ? u : "");
-  const ext = (u) => (String(u).split(/[?#]/)[0].match(/\.(\w+)$/) || [, ""])[1].toLowerCase();
-  const youtubeId = (u) => {
-    const m = String(u || "").match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})/);
-    return m ? m[1] : "";
-  };
-  const chips = (list) => `<ul class="chips">${list.map((t) => `<li class="chip">${esc(t)}</li>`).join("")}</ul>`;
-  const ctxLabel = (c) =>
-    ({ formation: T("Réalisation en cours de formation", "Coursework project"), "pro-1": T("Stage — 1re année", "Internship — 1st year"), "pro-2": T("Alternance — 2e année", "Work-study — 2nd year") })[c] || c;
-
-  const nomComplet = `${D.profil.prenom} ${D.profil.nom}`.trim();
-  $("#footerTxt").textContent = `© ${new Date().getFullYear()} ${nomComplet}`;
+  const PF = window.PF;
+  const { D, T, DRAFT, $, esc, txt, has, h, keep, safeUrl, ext, youtubeId, icon, tags, ctxBadge, fullName } = PF;
+  const num = (i) => String(i + 1).padStart(2, "0");
 
   const id = new URLSearchParams(location.search).get("id");
-  const list = D.projets.filter((p) => p.id);
+  const list = PF.projects();
   const idx = list.findIndex((p) => p.id === id);
   const box = $("#fiche");
 
   if (idx === -1) {
-    document.title = `${T("Réalisation introuvable")} — ${nomComplet}`;
-    box.innerHTML = `<div class="fiche__empty"><h1>Réalisation introuvable</h1><p>Cette fiche n'existe pas ou a été renommée.</p><a class="btn btn--primary" href="index.html#projets">Voir toutes les réalisations</a></div>`;
-    if (window.translateDOM) window.translateDOM(box);
+    document.title = `${T("Réalisation introuvable", "Project not found")} — ${fullName}`;
+    box.innerHTML = `<div class="fiche-empty">
+      <p class="kicker">404</p>
+      <h1 class="fiche-title">${T("Réalisation introuvable", "Project not found")}</h1>
+      <p class="fiche-lead">${T("Cette fiche n'existe pas ou a été renommée.", "This page doesn't exist or has been renamed.")}</p>
+      <a class="btn btn--primary" href="index.html#projets"><span>${T("Voir toutes les réalisations", "See all projects")}</span>${icon("arrow", "ico--move")}</a>
+    </div>`;
+    PF.finish();
     return;
   }
 
   const pr = list[idx];
   const f = pr.fiche || {};
   const ref = D.referentiel || [];
-  document.title = `${pr.titre} — ${nomComplet}`;
+  const ficheUrl = (p) => `realisation.html?id=${encodeURIComponent(p.id)}`;
+  document.title = `${txt(pr.titre)} — ${fullName}`;
+  // Le lien de retour ramène sur la ligne de cette réalisation dans la liste
+  $("#backLink").href = `index.html#r-${encodeURIComponent(pr.id)}`;
 
   /* ---------- Média ---------- */
   const yt = youtubeId(pr.video);
   let media = "";
   if (yt) {
-    media = `<div class="fiche__media"><iframe src="https://www.youtube-nocookie.com/embed/${yt}?rel=0" title="${T("Vidéo :", "Video:")} ${esc(pr.titre)}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe></div>`;
+    media = `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?rel=0" title="${T("Vidéo :", "Video:")} ${esc(txt(pr.titre))}" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`;
   } else if (safeUrl(pr.video)) {
-    media = `<div class="fiche__media"><video src="${esc(pr.video)}" ${safeUrl(pr.image) ? `poster="${esc(pr.image)}"` : ""} controls playsinline preload="metadata"></video></div>`;
+    media = `<video src="${esc(pr.video)}"${safeUrl(pr.image) ? ` poster="${esc(pr.image)}"` : ""} controls playsinline preload="metadata"></video>`;
   } else if (safeUrl(pr.image)) {
-    media = `<div class="fiche__media"><img src="${esc(pr.image)}" alt="${T("Aperçu de", "Preview of")} ${esc(pr.titre)}" /></div>`;
+    media = `<img src="${esc(pr.image)}" alt="${T("Aperçu de", "Preview of")} ${esc(txt(pr.titre))}" />`;
   }
 
-  /* ---------- Sections ---------- */
-  const section = (title, html) => (html ? `<section class="fiche__block"><h2>${title}</h2>${html}</section>` : "");
-  const ul = (arr, cls = "") => (arr && arr.length ? `<ul class="${cls}">${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "");
-  const ol = (arr) => (arr && arr.length ? `<ol class="steps">${arr.map((x) => `<li>${esc(x)}</li>`).join("")}</ol>` : "");
-
-  /* ---------- Documents / artefacts ---------- */
-  const docs = (pr.documents || []).filter((d) => safeUrl(d.url));
-  const icon = (e) => ({ pdf: "📄", png: "🖼️", jpg: "🖼️", jpeg: "🖼️", webp: "🖼️", gif: "🖼️", svg: "🖼️", mp4: "🎬", webm: "🎬", pkt: "🌐", zip: "🗜️", txt: "📝", md: "📝", conf: "⚙️", cfg: "⚙️", sh: "⚙️", ps1: "⚙️", docx: "📝", xlsx: "📊" })[e] || "📎";
+  /* ---------- Documents et productions ---------- */
+  const docs = (pr.documents || []).filter((d) => safeUrl(d.url) && has(d.label));
   const previewable = (e) => ["pdf", "png", "jpg", "jpeg", "webp", "gif", "svg", "txt", "md"].includes(e);
   const docsHtml = docs.length
-    ? `<ul class="artefacts">${docs
+    ? `<ul class="docs">${docs
         .map((d, i) => {
           const e = ext(d.url);
-          return `<li class="artefact">
-            <span class="artefact__icon" aria-hidden="true">${icon(e)}</span>
-            <span class="artefact__info"><strong>${esc(d.label)}</strong>${d.description ? `<small>${esc(d.description)}</small>` : ""}<small class="mono">${esc(e.toUpperCase() || "LIEN")}</small></span>
-            <span class="artefact__actions">
-              ${previewable(e) ? `<button class="btn btn--ghost" type="button" data-doc="${i}">Aperçu</button>` : ""}
-              <a class="btn btn--ghost" href="${esc(d.url)}" target="_blank" rel="noopener" ${/^https?:/.test(d.url) ? "" : "download"}>${/^https?:/.test(d.url) ? "Ouvrir ↗" : "Télécharger"}</a>
+          const web = /^https?:/.test(d.url);
+          return `<li class="doc">
+            <span class="doc__type" aria-hidden="true">${esc((web && !e ? "web" : e || "doc").slice(0, 4).toUpperCase())}</span>
+            <span class="doc__info"><strong>${h(d.label)}</strong>${has(d.description) ? `<small>${h(d.description)}</small>` : ""}</span>
+            <span class="doc__actions">
+              ${previewable(e) ? `<button class="btn btn--sm" type="button" data-doc="${i}">${icon("eye")}<span>${T("Aperçu", "Preview")}</span></button>` : ""}
+              <a class="btn btn--sm" href="${esc(d.url)}" target="_blank" rel="noopener"${web ? "" : " download"}>${icon(web ? "ext" : "download")}<span>${web ? T("Ouvrir", "Open") : T("Télécharger", "Download")}</span></a>
             </span>
           </li>`;
         })
         .join("")}</ul>`
-    : `<p class="muted">Les documents de cette réalisation (procédures, schémas, captures, configurations) seront bientôt disponibles.</p>`;
+    : DRAFT
+      ? `<p class="docs-empty"><mark class="ph">[Aucun document : dépose tes fichiers dans docs/${esc(pr.id)}/ puis déclare-les dans content.js]</mark></p>`
+      : "";
+
+  /* ---------- Sections numérotées (seules celles qui ont du contenu sont affichées) ---------- */
+  let n = 0;
+  const block = (title, html, extra = "", attr = "") =>
+    html ? `<section class="block"${attr} data-reveal><h2 class="block__h"><span class="n">${num(n++)}</span><span>${title}</span>${extra}</h2>${html}</section>` : "";
+  const objectifs = keep(f.objectifs);
+  const etapes = keep(f.etapes);
+  const main = [
+    block(T("Contexte", "Context"), has(f.contexte) ? `<p>${h(f.contexte)}</p>` : ""),
+    block(
+      T("Objectifs", "Objectives"),
+      objectifs.length ? `<ul class="checks">${objectifs.map((o) => `<li><span class="ok">${icon("check")}</span><span>${h(o)}</span></li>`).join("")}</ul>` : ""
+    ),
+    block(T("Environnement technique", "Technical environment"), tags(f.environnement)),
+    block(T("Mise en œuvre", "Implementation"), etapes.length ? `<ol class="steps">${etapes.map((e) => `<li>${h(e)}</li>`).join("")}</ol>` : ""),
+    block(T("Résultats et tests", "Results and tests"), has(f.resultats) ? `<p class="callout">${h(f.resultats)}</p>` : ""),
+    block(T("Documents et productions", "Documents and deliverables"), docsHtml, docs.length ? `<span class="count">${docs.length}</span>` : "", ' id="documents"'),
+  ].join("");
 
   /* ---------- Compétences ---------- */
-  const comps = (pr.competences || [])
-    .filter((n) => ref[n - 1])
+  const mine = (pr.competences || []).filter((k) => ref[k - 1]);
+  const acc = mine
     .map(
-      (n) => `<li><details><summary><span class="mono">C${n}</span> ${esc(ref[n - 1].nom)}</summary>${ul(ref[n - 1].details)}</details></li>`
+      (k) => `<details><summary><span class="code">C${k}</span><span>${h(ref[k - 1].nom)}</span>${icon("plus")}</summary><ul>${keep(ref[k - 1].details)
+        .map((d) => `<li>${h(d)}</li>`)
+        .join("")}</ul></details>`
     )
     .join("");
-
-  // Compétences E6 (bloc 2 SISR), numérotées de 1 à 17
-  let nE6 = 0;
-  const subsE6 = (D.referentielE6 || []).flatMap((c) => c.details.map((d) => ({ num: ++nE6, txt: d })));
-  const compsE6 = (pr.competencesE6 || [])
+  // Épreuve E6 : sous-compétences du bloc 2 SISR, numérotées de 1 à 17
+  let k6 = 0;
+  const subsE6 = (D.referentielE6 || []).flatMap((c) => c.details.map((d) => ({ num: ++k6, txt: d })));
+  const e6 = (pr.competencesE6 || [])
     .map((k) => subsE6.find((x) => x.num === k))
     .filter(Boolean)
-    .map((x) => `<li><span class="mono">${x.num}</span> ${esc(x.txt)}</li>`)
+    .map((x) => `<li><span class="code">${x.num}</span><span>${h(x.txt)}</span></li>`)
     .join("");
 
-  const prev = list[(idx - 1 + list.length) % list.length];
-  const next = list[(idx + 1) % list.length];
   const rs = D.rapportStage;
   const links = [
-    pr.contexte === "pro-1" && rs && safeUrl(rs.url) && `<a class="btn btn--primary" href="${esc(rs.url)}">📘 ${esc(rs.label)}</a>`,
-    safeUrl(pr.lien) && `<a class="btn btn--ghost" href="${esc(pr.lien)}" target="_blank" rel="noopener">Voir la démo ↗</a>`,
-    safeUrl(pr.code) && `<a class="btn btn--ghost" href="${esc(pr.code)}" target="_blank" rel="noopener">Code source ↗</a>`,
-  ].filter(Boolean).join("");
+    pr.contexte === "pro-1" && rs && safeUrl(rs.url) && `<a class="btn btn--sm btn--primary" href="${esc(rs.url)}">${icon("book")}<span>${h(rs.label)}</span></a>`,
+    safeUrl(pr.lien) && `<a class="btn btn--sm" href="${esc(pr.lien)}" target="_blank" rel="noopener"><span>${T("Voir la démo", "Live demo")}</span>${icon("ext")}</a>`,
+    safeUrl(pr.code) && `<a class="btn btn--sm" href="${esc(pr.code)}" target="_blank" rel="noopener">${icon("github")}<span>${T("Code source", "Source code")}</span></a>`,
+  ]
+    .filter(Boolean)
+    .join("");
+
+  const ctxLong = {
+    formation: T("En cours de formation", "During coursework"),
+    "pro-1": T("Stage — 1re année", "Internship — 1st year"),
+    "pro-2": T("Alternance — 2e année", "Work-study — 2nd year"),
+  };
+  const prev = list[(idx - 1 + list.length) % list.length];
+  const next = list[(idx + 1) % list.length];
 
   box.innerHTML = `
-    <header class="fiche__head">
-      <div class="project__meta">
-        ${pr.contexte ? `<span class="ctx ctx--${pr.contexte !== "formation" ? "pro" : "form"}">${esc(ctxLabel(pr.contexte))}</span>` : ""}
-        ${pr.periode ? `<span class="mono">${esc(pr.periode)}</span>` : ""}
-      </div>
-      <h1>${esc(pr.titre)}</h1>
-      <p class="fiche__lead">${esc(pr.description)}</p>
-      ${chips(pr.tags || [])}
+    <header class="fiche-head">
+      <p class="fiche-kicker">${ctxBadge(pr.contexte)}<span class="when">${T("Réalisation", "Project")} ${num(idx)} / ${num(list.length - 1)}</span></p>
+      <h1 class="fiche-title">${h(pr.titre)}</h1>
+      ${has(pr.description) ? `<p class="fiche-lead">${h(pr.description)}</p>` : ""}
+      ${tags(pr.tags)}
+      <dl class="fiche-meta" data-reveal>
+        <div><dt class="kicker">${T("Contexte", "Context")}</dt><dd>${esc(ctxLong[pr.contexte] || pr.contexte || "—")}</dd></div>
+        <div><dt class="kicker">${T("Période", "Period")}</dt><dd>${h(pr.periode) || "—"}</dd></div>
+        <div><dt class="kicker">${T("Compétences E5", "E5 skills")}</dt><dd>${mine.length ? `<ul class="comps">${mine.map((k) => `<li class="comp" title="${esc(txt(ref[k - 1].nom))}">C${k}</li>`).join("")}</ul>` : "—"}</dd></div>
+        <div><dt class="kicker">${T("Documents", "Documents")}</dt><dd>${docs.length ? `<a class="link" href="#documents">${docs.length} ${T(docs.length > 1 ? "documents joints" : "document joint", docs.length > 1 ? "attached documents" : "attached document")}</a>` : "—"}</dd></div>
+      </dl>
     </header>
-    ${media}
-    <div class="fiche__grid">
-      <div class="fiche__main">
-        ${section("Contexte", f.contexte ? `<p>${esc(f.contexte)}</p>` : "")}
-        ${section("Objectifs", ul(f.objectifs, "bullets"))}
-        ${section("Environnement technique", f.environnement && f.environnement.length ? chips(f.environnement) : "")}
-        ${section("Mise en œuvre", ol(f.etapes))}
-        ${section("Résultats et tests", f.resultats ? `<p>${esc(f.resultats)}</p>` : "")}
-        <section class="fiche__block" id="documents"><h2>Documents et productions <span class="count">${docs.length}</span></h2>${docsHtml}</section>
-      </div>
-      <aside class="fiche__side">
-        <div class="side-card">
-          <h2>Compétences mobilisées</h2>
-          ${comps ? `<ul class="comp-list">${comps}</ul>` : `<p class="muted">À renseigner.</p>`}
-        </div>
-        ${compsE6 ? `<div class="side-card"><h2>${esc(T("Compétences E6 (bloc 2 SISR)", "E6 skills (SISR block 2)"))}</h2><ul class="comp-list comp-list--e6">${compsE6}</ul></div>` : ""}
-        ${links ? `<div class="side-card side-card--links">${links}</div>` : ""}
+    ${media ? `<div class="fiche-media" data-reveal>${media}</div>` : ""}
+    <div class="fiche-body">
+      <div class="fiche-main">${main}</div>
+      <aside class="fiche-side">
+        ${acc ? `<div class="side" data-reveal><h2 class="side__h kicker">${T("Compétences mobilisées — E5", "Skills used — E5")}</h2><div class="acc">${acc}</div></div>` : ""}
+        ${e6 ? `<div class="side" data-reveal><h2 class="side__h kicker">${T("Compétences E6 — bloc 2 SISR", "E6 skills — SISR block 2")}</h2><ul class="e6list">${e6}</ul></div>` : ""}
+        ${links ? `<div class="side side--links" data-reveal><h2 class="side__h kicker">${T("Liens", "Links")}</h2><div class="side__links">${links}</div></div>` : ""}
       </aside>
     </div>
-    <nav class="fiche__pager" aria-label="Autres réalisations">
-      <a href="realisation.html?id=${encodeURIComponent(prev.id)}"><small>← Précédente</small>${esc(prev.titre)}</a>
-      <a href="realisation.html?id=${encodeURIComponent(next.id)}"><small>Suivante →</small>${esc(next.titre)}</a>
-    </nav>`;
-  if (window.translateDOM) window.translateDOM(box);
+    ${
+      list.length > 1
+        ? `<nav class="pager" aria-label="${T("Autres réalisations", "Other projects")}">
+      <a href="${ficheUrl(prev)}"><small>${icon("back")}${T("Précédente", "Previous")}</small><strong>${h(prev.titre)}</strong></a>
+      <a href="${ficheUrl(next)}"><small>${T("Suivante", "Next")}${icon("arrow")}</small><strong>${h(next.titre)}</strong></a>
+    </nav>`
+        : ""
+    }`;
 
   /* ---------- Aperçu des documents ---------- */
   const modal = $("#docModal");
@@ -141,13 +155,23 @@
     if (!btn) return;
     const d = docs[+btn.dataset.doc];
     const e2 = ext(d.url);
-    body.innerHTML =
-      e2 === "pdf" || e2 === "txt" || e2 === "md"
-        ? `<iframe src="${esc(d.url)}" title="${esc(d.label)}"></iframe>`
-        : `<img src="${esc(d.url)}" alt="${esc(d.label)}" />`;
+    body.innerHTML = ["pdf", "txt", "md"].includes(e2)
+      ? `<iframe src="${esc(d.url)}" title="${esc(txt(d.label))}"></iframe>`
+      : `<img src="${esc(d.url)}" alt="${esc(txt(d.label))}" />`;
     modal.showModal();
   });
   $("#docClose").addEventListener("click", () => modal.close());
   modal.addEventListener("click", (e) => e.target === modal && modal.close());
   modal.addEventListener("close", () => (body.innerHTML = ""));
+
+  // À l'impression, le détail de chaque compétence est déplié
+  addEventListener("beforeprint", () =>
+    PF.$$("details", box).forEach((d) => {
+      d.dataset.was = d.open ? "1" : "";
+      d.open = true;
+    })
+  );
+  addEventListener("afterprint", () => PF.$$("details", box).forEach((d) => (d.open = d.dataset.was === "1")));
+
+  PF.finish();
 })();
