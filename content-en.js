@@ -28,7 +28,7 @@ window.PORTFOLIO_EN = {
   apropos: [
     "For ten years I worked as a sound, video and stage technician in live performance and events, most recently at Le Dôme Théâtre in Albertville. That is where I discovered networking, by setting up audio-over-IP systems (Dante) — and it made me want to turn it into my job.",
     "So I changed careers: I am now preparing a BTS SIO with the SISR option (a French two-year higher diploma in IT services, specialising in infrastructure, systems and networks) at My Digital School. After an internship as an IT support technician at Hoppen, I am now a work-study systems and network administrator at Saint-Malo Agglomération, where I keep developing my skills in system administration, networking and cybersecurity.",
-    "Outside IT: bass guitar, didgeridoo and jaw harp, bouldering and aerial circus.",
+    "Music never left me: I play bass guitar, didgeridoo and jaw harp. To get away from screens, I go climbing and do aerial circus.",
   ],
 
   chiffres: [

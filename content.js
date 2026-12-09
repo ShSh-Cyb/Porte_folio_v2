@@ -53,7 +53,7 @@ window.PORTFOLIO = {
   apropos: [
     "Pendant dix ans, j'ai été régisseur son, vidéo et plateau dans le spectacle vivant et l'événementiel, notamment au Dôme Théâtre d'Albertville. J'y ai découvert les réseaux en configurant des systèmes audio sur IP (Dante) : c'est ce qui m'a donné envie d'en faire mon métier.",
     "J'ai donc entrepris une reconversion : je prépare aujourd'hui un BTS SIO option SISR (Solutions d'Infrastructure, Systèmes et Réseaux) à My Digital School. Après un stage de technicien DSI chez Hoppen, je suis en alternance comme administrateur systèmes et réseaux à Saint-Malo Agglomération. J'y développe mes compétences en administration systèmes, réseaux et cybersécurité.",
-    "En dehors de l'informatique : basse, didgeridoo et guimbarde, escalade (bloc) et cirque aérien.",
+    "La musique ne m'a pas quitté : je joue de la basse, du didgeridoo et de la guimbarde. Pour décrocher des écrans, je fais de l'escalade et du cirque aérien.",
   ],
 
   chiffres: [
