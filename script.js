@@ -524,12 +524,10 @@
     const geo = (w, hh) => {
       const cy = hh / 2;
       const xA = w * 0.34, xS = w * 0.66, xE = w - 16;
-      return { cy, xA, xS, xE, ends: [0.17, 0.5, 0.83].map((k) => hh * k), xQ: xA - Math.min(120, w * 0.13) };
+      return { cy, xA, xS, xE, ends: [0.17, 0.5, 0.83].map((k) => hh * k), xQ: xA - Math.min(120, w * 0.13), lambda: Math.max(64, Math.min(132, w * 0.13)) };
     };
-    const wave = (x, g, hh) => {
-      const amp = hh * 0.3 * Math.min(1, x / 46);
-      return g.cy + amp * (0.62 * Math.sin(x * 0.043 - t * 2.3) + 0.38 * Math.sin(x * 0.019 - t * 1.25 + 1.7));
-    };
+    // Sinusoïde pure : amplitude et longueur d'onde constantes (la longueur d'onde suit la largeur du dessin)
+    const wave = (x, g, hh) => g.cy + hh * 0.28 * Math.sin((x * TAU) / g.lambda - t * 2.4);
     const bez = (g, i, k) => {
       const x0 = g.xS + 17, y0 = g.cy, x1 = g.xE - 9, y1 = g.ends[i], mx = (x0 + x1) / 2, u = 1 - k;
       return [u * u * u * x0 + 3 * u * u * k * mx + 3 * u * k * k * mx + k * k * k * x1, u * u * u * y0 + 3 * u * u * k * y0 + 3 * u * k * k * y1 + k * k * k * y1];
@@ -597,12 +595,24 @@
         ctx.globalAlpha = 0.95;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        for (let x = 0; x <= g.xQ; x += 3) {
+        for (let x = 0; x <= g.xQ; x += 1.5) {
           const y = wave(x, g, hh);
           if (x) ctx.lineTo(x, y);
           else ctx.moveTo(x, y);
         }
+        ctx.lineTo(g.xQ, wave(g.xQ, g, hh));
         ctx.stroke();
+        // fondu au bord gauche : l'onde arrive de l'extérieur du dessin sans être coupée net
+        ctx.save();
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = "destination-out";
+        const fw = Math.min(48, w * 0.06);
+        const fade = ctx.createLinearGradient(0, 0, fw, 0);
+        fade.addColorStop(0, "rgba(0,0,0,1)");
+        fade.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = fade;
+        ctx.fillRect(0, 0, fw, hh);
+        ctx.restore();
         // onde estompée dans la zone d'échantillonnage
         ctx.globalAlpha = 0.22;
         ctx.lineWidth = 1.5;
