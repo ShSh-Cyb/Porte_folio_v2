@@ -524,15 +524,11 @@
     const geo = (w, hh) => {
       const cy = hh / 2;
       const xA = w * 0.34, xS = w * 0.66, xE = w - 16;
-      return { cy, xA, xS, xE, ends: [0.17, 0.5, 0.83].map((k) => hh * k), xQ: xA - Math.min(120, w * 0.13), lambda: Math.max(64, Math.min(132, w * 0.13)) };
+      return { cy, xA, xS, xE, ends: [0.17, 0.5, 0.83].map((k) => hh * k), xQ: xA - Math.min(120, w * 0.13) };
     };
-    // Sinusoïde pure dont l'intensité varie lentement (modulation d'amplitude) :
-    // chaque oscillation reste régulière, et l'enveloppe défile à la même vitesse que l'onde.
-    const wave = (x, g, hh) => {
-      const ph = (x * TAU) / g.lambda - t * 2.4;
-      const env = 0.64 + 0.36 * Math.sin(ph / 4.5 + 1.2);
-      return g.cy + hh * 0.3 * env * Math.sin(ph);
-    };
+    // Deux sinusoïdes de fréquences et de vitesses différentes : les vagues grandissent et
+    // rétrécissent en avançant. Amplitude pleine dès le bord (le fondu est fait au dessin).
+    const wave = (x, g, hh) => g.cy + hh * 0.3 * (0.62 * Math.sin(x * 0.043 - t * 2.3) + 0.38 * Math.sin(x * 0.019 - t * 1.25 + 1.7));
     const bez = (g, i, k) => {
       const x0 = g.xS + 17, y0 = g.cy, x1 = g.xE - 9, y1 = g.ends[i], mx = (x0 + x1) / 2, u = 1 - k;
       return [u * u * u * x0 + 3 * u * u * k * mx + 3 * u * k * k * mx + k * k * k * x1, u * u * u * y0 + 3 * u * u * k * y0 + 3 * u * k * k * y1 + k * k * k * y1];
