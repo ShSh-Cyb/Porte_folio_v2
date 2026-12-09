@@ -88,7 +88,7 @@ window.PORTFOLIO = {
     },
     {
       categorie: "Habilitations",
-      items: ["SST", "Électrique BR / H1V", "Travail en hauteur", "SIAP"],
+      items: ["SST", "Électrique BR / H1V", "Travail en hauteur", "SSIAP"],
     },
   ],
 

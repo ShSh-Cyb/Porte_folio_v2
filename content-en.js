@@ -43,7 +43,7 @@ window.PORTFOLIO_EN = {
     { categorie: "Support & tools", items: ["Jira (ticketing)", "TeamViewer", "ManageEngine Endpoint Central", "Writing procedures"] },
     { categorie: "Web development", items: ["HTML", "CSS", "JavaScript", "WordPress", "VS Code"] },
     { categorie: "Soft skills", items: ["Teamwork", "Autonomy", "Curiosity", "Technology watch"] },
-    { categorie: "Certifications & clearances", items: ["First aid at work (SST)", "Electrical clearance BR / H1V", "Working at height", "Fire safety (SIAP)"] },
+    { categorie: "Certifications & clearances", items: ["First aid at work (SST)", "Electrical clearance BR / H1V", "Working at height", "Fire safety (SSIAP)"] },
   ],
 
   referentiel: [
