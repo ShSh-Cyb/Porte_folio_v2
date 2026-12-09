@@ -33,7 +33,7 @@ window.PORTFOLIO_EN = {
 
   chiffres: [
     { valeur: "10 yrs", label: "as a live-performance technician" },
-    { valeur: "2", label: "Cisco certifications" },
+    { valeur: "4", label: "Cisco certifications" },
     { valeur: "SISR", label: "BTS SIO, work-study" },
   ],
 
@@ -414,6 +414,8 @@ window.PORTFOLIO_EN = {
   ],
 
   certifications: [
+    { annee: "Nov. 2026" },
+    { annee: "Nov. 2026" },
     { annee: "Nov. 2026" },
     { annee: "Feb. 2026" },
   ],

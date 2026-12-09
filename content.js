@@ -58,7 +58,7 @@ window.PORTFOLIO = {
 
   chiffres: [
     { valeur: "10 ans", label: "de régie technique dans le spectacle" },
-    { valeur: "2", label: "certifications Cisco" },
+    { valeur: "4", label: "certifications Cisco" },
     { valeur: "SISR", label: "BTS SIO en alternance" },
   ],
 
@@ -726,6 +726,8 @@ window.PORTFOLIO = {
   ],
 
   certifications: [
+    { nom: "Network Support and Security", organisme: "Cisco Networking Academy", annee: "Nov. 2026", lien: "" },
+    { nom: "Network Addressing and Basic Troubleshooting", organisme: "Cisco Networking Academy", annee: "Nov. 2026", lien: "" },
     { nom: "Networking Devices and Initial Configuration", organisme: "Cisco Networking Academy", annee: "Nov. 2026", lien: "" },
     { nom: "Networking Basics", organisme: "Cisco Networking Academy", annee: "Févr. 2026", lien: "" },
   ],
